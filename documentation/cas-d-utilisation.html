@@ -1340,7 +1340,9 @@ flowchart LR
         précisions sont lues par la première analyse). La réponse, 5 à 4 000 caractères et sans adresse e-mail, part sur
         GitHub en « ## Précisions de l'administrateur » ; l'étiquette <code>validé</code> est
         retirée, l'Issue repasse à <code>statut:à-analyser</code> et le ticket à Reçu. Rien
-        n'est lancé : l'administrateur lance ensuite l'analyse, qui lit ses précisions. La fiche
+        n'est lancé. Quand la dernière analyse a une section « Questions pour l'administrateur »
+        (liste numérotée), « Insérer les questions (N) » les cite dans le champ, une par une,
+        pour répondre sous chacune ; texte renvoyé sans ajout : refusé. L'administrateur lance ensuite l'analyse, qui lit ses précisions. La fiche
         dit alors « Vos précisions du … seront lues par la prochaine analyse. ». L'auteur du
         ticket ne voit pas la réponse.
         <b>Un ticket bloqué</b> est un ticket Validé dont la dernière analyse est postérieure au

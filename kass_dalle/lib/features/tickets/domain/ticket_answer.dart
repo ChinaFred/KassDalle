@@ -15,6 +15,10 @@ const kTicketAnswerMaxChars = 4000;
 
 const kTicketAnswerTooShortMessage =
     'La réponse doit faire au moins 5 caractères.';
+const kTicketAnswerUnchangedMessage =
+    'Répondez à au moins une question avant de publier.';
+const kTicketQuestionsTooLongMessage =
+    'Les questions dépassent la taille d\'une réponse : répondez par numéro.';
 const kTicketAnswerEmailMessage = 'Retirez l\'adresse e-mail avant de publier.';
 
 /// Caractères invisibles retirés avant la recherche : tout point de code

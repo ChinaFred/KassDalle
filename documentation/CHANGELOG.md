@@ -18,6 +18,25 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ---
 
+## 2026-11-28
+
+### v0.25.0 — fonctionnel
+
+Dans « Répondre » (Admin › Tickets), le bouton « Insérer les questions (N) » copie dans le champ
+les questions de la dernière analyse, chacune citée (`> 1. …`) et suivie d'une ligne vide, pour
+répondre à chacune sous sa question. Le bouton n'apparaît que si l'analyse a une section
+`### Questions pour l'administrateur` en liste numérotée. Texte déjà saisi : gardé, les questions
+s'ajoutent après. Questions trop longues pour une réponse (4 000 caractères) : refusées avec un
+message. Texte renvoyé sans ajout : « Répondez à au moins une question avant de publier. ». Le
+champ monte à 16 lignes. Pas de plein écran sur téléphone dans cette version.
+
+### v0.25.0 — technique
+
+`ticketAnalysisQuestions` et `ticketAnswerWithQuestions` (`ticket_analysis.dart`), client seul :
+le serveur ne lit pas ces questions. Le prompt de la routine d'analyse (`TechnicalRequirements.md`)
+impose le titre fixe. **Réglage manuel** : aligner le prompt de la Routine d'analyse sur
+claude.ai, sinon aucune nouvelle analyse n'affiche le bouton. Aucun paquet changé.
+
 ## 2026-11-23
 
 ### v0.24.90 — technique

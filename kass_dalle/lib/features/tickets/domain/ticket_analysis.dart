@@ -118,6 +118,18 @@ class TicketAnalysisDoc {
 
   bool get hasAnalysis => analysisCount > 0;
 
+  /// La dernière analyse du mainteneur (la plus récente par date), ou `null`.
+  TicketAnalysis? get lastAnalysis {
+    TicketAnalysis? best;
+    for (final a in analyses) {
+      final at = a.createdAt;
+      if (a.kind != TicketAnalysisKind.analysis || at == null) continue;
+      final current = best?.createdAt;
+      if (current == null || at.isAfter(current)) best = a;
+    }
+    return best;
+  }
+
   /// Date de la dernière analyse relevée, ou `null`.
   DateTime? get lastAnalysisAt {
     DateTime? best;
@@ -195,4 +207,53 @@ Uri? openableAnalysisLink(String? href) {
 String ticketAnalysisImagePlaceholder(String? alt) {
   final text = alt?.trim() ?? '';
   return text.isEmpty ? '[Image non affichée]' : '[Image non affichée : $text]';
+}
+
+/// Titre de la section de questions d'une analyse (format fixe, prompt de la
+/// routine d'analyse).
+const kTicketQuestionsHeading = '### Questions pour l\'administrateur';
+
+final _questionItem = RegExp(r'^\s{0,3}\d+[.)]\s+(.*)$');
+
+/// Les questions de la section `### Questions pour l'administrateur` d'une
+/// analyse : un élément par entrée de la liste numérotée, lignes de suite
+/// (indentées) réunies. La section s'arrête au titre suivant ou à `---`.
+/// Aucune section au format fixe : liste vide (les anciens titres ne sont
+/// pas reconnus).
+List<String> ticketAnalysisQuestions(String body) {
+  final lines = body.replaceAll('\r\n', '\n').split('\n');
+  final heading = kTicketQuestionsHeading.toLowerCase();
+  final start = lines.indexWhere((l) => l.trim().toLowerCase() == heading);
+  if (start < 0) return const [];
+  final questions = <String>[];
+  for (final line in lines.skip(start + 1)) {
+    final trimmed = line.trim();
+    if (trimmed.startsWith('#') || trimmed == '---') break;
+    if (trimmed.isEmpty) continue;
+    final item = _questionItem.firstMatch(line);
+    if (item != null) {
+      questions.add(item.group(1)!.trim());
+    } else if (questions.isNotEmpty && RegExp(r'^\s+\S').hasMatch(line)) {
+      questions[questions.length - 1] += ' $trimmed';
+    }
+  }
+  return questions.where((q) => q.isNotEmpty).toList();
+}
+
+/// Le texte du champ de réponse une fois les [questions] insérées : chaque
+/// question citée (`> 1. …`), suivie d'une ligne vide. Un texte déjà saisi
+/// est gardé, les questions s'ajoutent après une ligne vide. `null` si le
+/// résultat dépasse [maxChars].
+String? ticketAnswerWithQuestions(
+  String current,
+  List<String> questions, {
+  required int maxChars,
+}) {
+  final quoted = StringBuffer();
+  for (var i = 0; i < questions.length; i++) {
+    quoted.write('> ${i + 1}. ${questions[i]}\n\n');
+  }
+  final base = current.trimRight();
+  final text = base.isEmpty ? quoted.toString() : '$base\n\n$quoted';
+  return text.length > maxChars ? null : text;
 }
