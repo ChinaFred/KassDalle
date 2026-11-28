@@ -1933,6 +1933,12 @@ Le statut d'un ticket suit son Issue, sans geste dans l'application (diagramme e
     moins une analyse relevée, ou pour un ticket Reçu, d'un autre type que Question, avec Issue,
     sans analyse requise (précisions ajoutées avant « Lancer l'analyse » ; le ticket reste Reçu,
     rien n'est lancé) ; masqué pendant un lancement en cours ou une autre décision.
+    Quand la dernière analyse a une section « ### Questions pour l'administrateur » en liste
+    numérotée, « Insérer les questions (N) » cite chaque question dans le champ (`> 1. …`),
+    à la suite du texte déjà saisi, pour répondre sous chacune. Questions plus longues que
+    la réponse permise (4 000 caractères) : insertion refusée, « répondez par numéro ». Texte
+    renvoyé sans ajout : « Répondez à au moins une question avant de publier. ». Les analyses
+    sans ce titre n'ont pas le bouton.
     Le serveur refuse aussi pendant un lancement en cours (l'analyse d'un ticket Reçu, le
     développement d'un ticket Validé hors ticket bloqué) : « Un lancement est en cours.
     Attendez sa fin avant de répondre. ». Sans analyse, la boîte s'intitule « Répondre au

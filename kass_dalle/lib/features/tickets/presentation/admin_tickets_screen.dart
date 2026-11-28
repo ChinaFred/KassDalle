@@ -850,10 +850,11 @@ class _AdminTicketDetailState extends ConsumerState<_AdminTicketDetail> {
   /// résultat s'affiche ensuite par le messenger capturé.
   Future<void> _answer() async {
     final ticket = widget.ticket;
-    final analysisAt = ref
-        .read(ticketAnalysisProvider(ticket.id))
-        .value
-        ?.lastAnalysisAt;
+    final analysisDoc = ref.read(ticketAnalysisProvider(ticket.id)).value;
+    final analysisAt = analysisDoc?.lastAnalysisAt;
+    final questions = ticketAnalysisQuestions(
+      analysisDoc?.lastAnalysis?.body ?? '',
+    );
     // Capturés avant l'appel : la boîte peut être fermée pendant l'envoi, et
     // la fiche quittée, avant que le résultat n'arrive.
     final messenger = ScaffoldMessenger.of(context);
@@ -873,6 +874,7 @@ class _AdminTicketDetailState extends ConsumerState<_AdminTicketDetail> {
             }
           },
           analysisAt: analysisAt,
+          questions: questions,
           validated: ticket.status == TicketStatus.validated,
           received: ticket.status == TicketStatus.received,
           submit: (text) => pending = ref
@@ -2539,6 +2541,10 @@ class _AnswerTicketDialog extends StatefulWidget {
   /// Date de la dernière analyse, pour le sous-titre, ou `null`.
   final DateTime? analysisAt;
 
+  /// Questions de la dernière analyse (section au format fixe), vide si
+  /// aucune : le bouton « Insérer les questions » n'apparaît pas.
+  final List<String> questions;
+
   /// Ticket Validé : la réponse retire la validation.
   final bool validated;
 
@@ -2551,6 +2557,7 @@ class _AnswerTicketDialog extends StatefulWidget {
     required this.locked,
     required this.onLocked,
     required this.analysisAt,
+    this.questions = const [],
     required this.validated,
     required this.received,
     required this.submit,
@@ -2566,6 +2573,10 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
   String? _fieldError;
   String? _error;
   late bool _locked = widget.locked;
+
+  /// Texte du champ juste après l'insertion des questions : renvoyé sans
+  /// ajout, il n'est pas publié. `null` : pas d'insertion faite.
+  String? _insertedText;
 
   /// La boîte a déjà demandé sa fermeture : un second `pop` fermerait la
   /// fiche (« Fermer » et la réponse arrivés dans la même image).
@@ -2597,8 +2608,46 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
     });
   }
 
+  /// Début de la ligne qui suit la première question insérée ; le texte
+  /// saisi avant l'insertion ([before]) n'est pas touché.
+  int _cursorAfterFirstQuestion(String text, String before) {
+    final start = text.indexOf('> 1. ', before.trimRight().length);
+    if (start < 0) return text.length;
+    final end = text.indexOf('\n', start);
+    return end < 0 ? text.length : end + 1;
+  }
+
+  void _insertQuestions() {
+    final before = widget.controller.text;
+    final text = ticketAnswerWithQuestions(
+      widget.controller.text,
+      widget.questions,
+      maxChars: kTicketAnswerMaxChars,
+    );
+    if (text == null) {
+      setState(() => _fieldError = kTicketQuestionsTooLongMessage);
+      return;
+    }
+    widget.controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: _cursorAfterFirstQuestion(text, before),
+      ),
+    );
+    setState(() {
+      _insertedText = text;
+      _fieldError = null;
+    });
+    _focus.requestFocus();
+  }
+
   Future<void> _submit() async {
     final text = widget.controller.text;
+    final inserted = _insertedText;
+    if (inserted != null && text.trim() == inserted.trim()) {
+      _showFieldError(kTicketAnswerUnchangedMessage);
+      return;
+    }
     final fieldError = ticketAnswerFieldError(text);
     if (fieldError != null) {
       _showFieldError(fieldError);
@@ -2709,6 +2758,23 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
               ),
             ),
             const SizedBox(height: 16),
+            if (widget.questions.isNotEmpty && !_locked) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _insertedText == null && !_sending
+                      ? _insertQuestions
+                      : null,
+                  icon: const Icon(Icons.format_quote),
+                  label: Text(
+                    _insertedText == null
+                        ? 'Insérer les questions (${widget.questions.length})'
+                        : 'Questions insérées',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             TextField(
               controller: widget.controller,
               focusNode: _focus,
@@ -2716,13 +2782,15 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
               readOnly: _locked,
               autofocus: true,
               minLines: 4,
-              maxLines: 10,
+              maxLines: 16,
               maxLength: kTicketAnswerMaxChars,
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
                 labelText: 'Votre réponse',
                 helperText: widget.received
                     ? 'Précisez votre demande.'
+                    : _insertedText != null
+                    ? 'Écrivez votre réponse sous chaque question.'
                     : 'Répondez aux questions de l\'analyse.',
                 helperMaxLines: 3,
                 errorText: _fieldError,

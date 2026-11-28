@@ -4705,6 +4705,11 @@ en particulier la section « Tickets ».
      et proposition d'écran (parcours, disposition par taille d'écran, états, libellés) ;
    - question : le constat, et une proposition de texte de réponse que l'administrateur
      publiera lui-même.
+   Toute question à l'administrateur se range sous un unique titre
+   « ### Questions pour l'administrateur », en liste numérotée (« 1. », « 2. »…), une
+   question par élément, en fin d'analyse : « Répondre » (`ticketAnalysisQuestions`,
+   `ticket_analysis.dart`) lit cette section pour proposer « Insérer les questions (N) ».
+   Sans ce titre, le bouton n'apparaît pas.
    S'il existe de telles précisions, l'analyse les cite intégralement, chacune avec sa date,
    dans une partie « Précisions prises en compte », avant le reste : l'administrateur les
    voit ainsi avant de valider. La session de développement ne lit que cette analyse.

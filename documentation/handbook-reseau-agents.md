@@ -993,6 +993,11 @@ tours au plus ; tête relue égale au sha poussé et fichiers recontrôlés, pui
 reste est interdit (rebase, force, push sur `master`, `deploy.ps1`, workflow manuel,
 étiquettes, fermeture ou réouverture, revert).
 
+**À faire à la main après le déploiement de v0.25.0 (pas encore fait) :** recoller le prompt
+de la routine d'analyse depuis `TechnicalRequirements.md`, « Routines des tickets » : il impose
+le titre `### Questions pour l'administrateur` (liste numérotée). Sans lui, le bouton « Insérer
+les questions » n'apparaît sur aucune nouvelle analyse.
+
 **À faire à la main après le déploiement de v0.23.75 (pas encore fait) :** recoller le prompt
 de la routine de développement depuis `TechnicalRequirements.md`, « Routines des tickets ».
 Tant que l'ancien prompt est en place, la routine répond « Lancement refusé : texte
