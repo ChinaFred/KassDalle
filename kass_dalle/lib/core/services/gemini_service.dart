@@ -924,18 +924,21 @@ class GeminiService {
   /// Tranche une analyse : [replace] réécrit la recette, sinon la copie est
   /// supprimée. [candidateIndex] ne sert que si le serveur n'a pas désigné la
   /// recette de la page.
-  Future<void> applyRecipeRerun({
+  Future<String?> applyRecipeRerun({
     required String recipeId,
     required String runId,
     required bool replace,
     int? candidateIndex,
+    bool acknowledgeChanges = false,
   }) async {
-    await _call('applyRecipeRerunFn', {
+    final data = await _call('applyRecipeRerunFn', {
+      'acknowledgeChanges': acknowledgeChanges,
       'recipeId': recipeId,
       'runId': runId,
       'decision': replace ? 'replace' : 'keep',
       'candidateIndex': ?candidateIndex,
     });
+    return data is Map ? data['status'] as String? : null;
   }
 
   // ── Tickets ─────────────────────────────────────────────────────────────────

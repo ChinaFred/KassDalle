@@ -171,20 +171,20 @@ export const startRecipeRerunFn = onCall(opts, async (req) => {
   }
 
   const analyses = recipeRef.collection(SUBCOLL_ANALYSES);
-  const existing = await analyses.get();
-  const nowMs = Date.now();
-  if (existing.docs.some((d) => isLiveRun(d.data(), nowMs))) {
-    return { status: "already_running", message: RERUN_ALREADY_RUNNING_MESSAGE };
-  }
-
   const counter = counterRef(ctx.userId);
   const jobRef = db.collection(COLL_PROCESSING_JOBS).doc();
   const runRef = analyses.doc();
   const scanId = newScanId();
   const titre = typeof recipe.titre === "string" ? recipe.titre : "";
   const outcome = await db.runTransaction(async (tx) => {
+    // Lu dans la transaction : deux appels simultanés ne partent pas ensemble
+    // (la seconde transaction est rejouée et voit l'analyse « en cours »).
+    const existing = await tx.get(analyses);
+    if (existing.docs.some((d) => isLiveRun(d.data(), Date.now()))) {
+      return { queued: false as const, reason: "already_running" as const };
+    }
     const used = readCount((await tx.get(counter)).data());
-    if (used >= RERUN_DAILY_LIMIT) return { queued: false as const };
+    if (used >= RERUN_DAILY_LIMIT) return { queued: false as const, reason: "quota" as const };
     const now = Timestamp.now();
     tx.set(
       counter,
@@ -238,6 +238,9 @@ export const startRecipeRerunFn = onCall(opts, async (req) => {
     });
     return { queued: true as const };
   });
+  if (!outcome.queued && outcome.reason === "already_running") {
+    return { status: "already_running", message: RERUN_ALREADY_RUNNING_MESSAGE };
+  }
   if (!outcome.queued) {
     return {
       status: "quota_exceeded",
@@ -336,6 +339,22 @@ export const applyRecipeRerunFn = onCall(opts, async (req) => {
     throw new HttpsError("invalid-argument", "Choisissez la recette à comparer.");
   }
   const candidate = candidates[index];
+
+  // La recette a changé depuis le lancement : « Remplacer » efface ces
+  // modifications. L'écran l'affiche ; le serveur exige que l'appelant l'ait
+  // reconnu (`acknowledgeChanges`).
+  const launchedAt = run.recipe_updated_at;
+  const nowAt = recipe.updated_at;
+  const changed =
+    launchedAt instanceof Timestamp && nowAt instanceof Timestamp
+      ? nowAt.toMillis() > launchedAt.toMillis()
+      : false;
+  if (changed && data.acknowledgeChanges !== true) {
+    return {
+      status: "recipe_changed",
+      message: "La recette a changé depuis le lancement de l'analyse.",
+    };
+  }
 
   const batch = db.batch();
   batch.update(recipeRef, replacementFields(candidate));

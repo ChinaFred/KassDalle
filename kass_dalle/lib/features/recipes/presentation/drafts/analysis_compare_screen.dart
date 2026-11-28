@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/utils/context_extensions.dart';
+import '../../../../core/utils/platform_utils.dart';
 import '../../../../core/widgets/app_states.dart';
 import '../../domain/recipe.dart';
 import '../../domain/recipe_analysis.dart';
@@ -68,22 +69,53 @@ class _AnalysisCompareScreenState extends ConsumerState<AnalysisCompareScreen> {
     }
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final router = GoRouter.of(context);
     try {
-      await ref
-          .read(recipeAnalysisRepositoryProvider)
-          .resolve(
-            recipeId: widget.recipeId,
-            runId: widget.runId,
-            replace: replace,
-            candidateIndex: _picked,
-          );
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            replace ? 'Recette remplacée.' : 'Recette actuelle conservée.',
+      final repo = ref.read(recipeAnalysisRepositoryProvider);
+      var status = await repo.resolve(
+        recipeId: widget.recipeId,
+        runId: widget.runId,
+        replace: replace,
+        candidateIndex: _picked,
+      );
+      if (status == 'recipe_changed') {
+        if (!mounted) return;
+        final again = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('La recette a changé'),
+            content: const Text(
+              'La recette a été modifiée depuis le lancement de l\'analyse. '
+              'Remplacer efface ces modifications.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Annuler'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Remplacer quand même'),
+              ),
+            ],
           ),
-        ),
+        );
+        if (again != true) {
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        status = await repo.resolve(
+          recipeId: widget.recipeId,
+          runId: widget.runId,
+          replace: true,
+          candidateIndex: _picked,
+          acknowledgeChanges: true,
+        );
+      }
+      messenger.showSuccessMessage(
+        replace ? 'Recette remplacée.' : 'Recette actuelle conservée.',
+        scheme: scheme,
       );
       if (replace) {
         router.go('/recipes/${widget.recipeId}');
@@ -111,10 +143,9 @@ class _AnalysisCompareScreenState extends ConsumerState<AnalysisCompareScreen> {
       appBar: AppBar(title: const Text('Nouvelle analyse')),
       body: analysisAsync.when(
         loading: () => const AppLoadingState(),
-        error: (e, _) => AppEmptyState(
-          icon: Icons.error_outline,
-          title: 'Analyse illisible',
-          message: 'Réessayez dans un instant.',
+        error: (e, _) => AppErrorState(
+          error: e,
+          onRetry: () => ref.invalidate(recipeAnalysisProvider(key)),
         ),
         data: (analysis) {
           if (analysis == null) {
@@ -169,7 +200,8 @@ class _AnalysisCompareScreenState extends ConsumerState<AnalysisCompareScreen> {
       analysis,
       showDiff: _showDiff,
     );
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final wide =
+        MediaQuery.sizeOf(context).width >= PlatformUtils.wideBreakpoint;
     final bar = SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(12),

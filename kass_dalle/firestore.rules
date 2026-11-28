@@ -844,7 +844,7 @@ service cloud.firestore {
     match /{path=**}/analyses/{runId} {
       allow read: if isApproved()
         && (isAdmin()
-            || resource.data.get('requested_by', '') == request.auth.uid
+            || (isEditor() && resource.data.get('requested_by', '') == request.auth.uid)
             || resource.data.get('recipe_created_by', '') == request.auth.uid);
       allow write: if false;
     }

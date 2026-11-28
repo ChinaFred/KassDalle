@@ -65,7 +65,10 @@ class _AnalysisTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '$label · ${analysis.pages} page${analysis.pages > 1 ? 's' : ''}',
+        analysis.status == RecipeAnalysisStatus.error &&
+                (analysis.errorMessage ?? '').isNotEmpty
+            ? '$label : ${analysis.errorMessage}'
+            : '$label · ${analysis.pages} page${analysis.pages > 1 ? 's' : ''}',
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () =>

@@ -78,18 +78,22 @@ class RecipeAnalysisRepository {
   }
 
   /// « Remplacer » ([replace] vrai) ou « Garder l'actuelle » (faux).
-  Future<void> resolve({
+  /// Rend le statut du serveur : `replaced`, `kept` ou `recipe_changed` (la
+  /// recette a changé depuis le lancement : rappeler avec [acknowledgeChanges]).
+  Future<String?> resolve({
     required String recipeId,
     required String runId,
     required bool replace,
     int? candidateIndex,
+    bool acknowledgeChanges = false,
   }) async {
     try {
-      await _gemini.applyRecipeRerun(
+      return await _gemini.applyRecipeRerun(
         recipeId: recipeId,
         runId: runId,
         replace: replace,
         candidateIndex: candidateIndex,
+        acknowledgeChanges: acknowledgeChanges,
       );
     } catch (error, stackTrace) {
       await _errorReportService.reportError(

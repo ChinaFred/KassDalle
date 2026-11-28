@@ -361,6 +361,11 @@ beforeEach(async () => {
       recipe_created_by: EDITOR,
       status: "done",
     },
+    "recipes/editor-own/analyses/run-by-reader": {
+      requested_by: READER,
+      recipe_created_by: EDITOR,
+      status: "done",
+    },
     "planned_meals/m1": { uid: READER, group_id: null, date: "2026-10-09" },
     "planned_meals/m-editor": {
       uid: EDITOR,
@@ -4291,6 +4296,10 @@ describe("processing_jobs", () => {
     // Lancée par l'administrateur sur la recette de l'éditeur : le créateur la lit.
     await assertSucceeds(db("editor").doc("recipes/editor-own/analyses/run-admin").get());
     await assertSucceeds(db("admin").doc("recipes/editor-own/analyses/run-editor").get());
+  });
+
+  it("un lecteur qui a lancé une relance sans être éditeur ne lit pas l'analyse", async () => {
+    await assertFails(db("reader").doc("recipes/editor-own/analyses/run-by-reader").get());
   });
 
   it("une analyse ne se lit pas par un autre membre", async () => {

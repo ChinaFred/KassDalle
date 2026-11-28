@@ -105,6 +105,7 @@ class _RerunDialogState extends ConsumerState<_RerunDialog> {
     setState(() => _busy = true);
     final outer = widget.outerContext;
     final messenger = ScaffoldMessenger.of(outer);
+    final scheme = Theme.of(outer).colorScheme;
     final router = GoRouter.of(outer);
     try {
       final result = await ref
@@ -126,13 +127,9 @@ class _RerunDialogState extends ConsumerState<_RerunDialog> {
           ),
         );
       } else {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              (result['message'] as String?) ??
-                  'La relance n\'a pas pu partir.',
-            ),
-          ),
+        messenger.showErrorMessage(
+          (result['message'] as String?) ?? 'La relance n\'a pas pu partir.',
+          scheme: scheme,
         );
       }
     } catch (error) {
