@@ -2608,7 +2608,17 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
     });
   }
 
+  /// Début de la ligne qui suit la première question insérée ; le texte
+  /// saisi avant l'insertion ([before]) n'est pas touché.
+  int _cursorAfterFirstQuestion(String text, String before) {
+    final start = text.indexOf('> 1. ', before.trimRight().length);
+    if (start < 0) return text.length;
+    final end = text.indexOf('\n', start);
+    return end < 0 ? text.length : end + 1;
+  }
+
   void _insertQuestions() {
+    final before = widget.controller.text;
     final text = ticketAnswerWithQuestions(
       widget.controller.text,
       widget.questions,
@@ -2621,7 +2631,7 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
     widget.controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(
-        offset: text.contains('\n') ? text.indexOf('\n') + 1 : text.length,
+        offset: _cursorAfterFirstQuestion(text, before),
       ),
     );
     setState(() {
@@ -2748,11 +2758,13 @@ class _AnswerTicketDialogState extends State<_AnswerTicketDialog> {
               ),
             ),
             const SizedBox(height: 16),
-            if (widget.questions.isNotEmpty && !_locked && !_sending) ...[
+            if (widget.questions.isNotEmpty && !_locked) ...[
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: _insertedText == null ? _insertQuestions : null,
+                  onPressed: _insertedText == null && !_sending
+                      ? _insertQuestions
+                      : null,
                   icon: const Icon(Icons.format_quote),
                   label: Text(
                     _insertedText == null
