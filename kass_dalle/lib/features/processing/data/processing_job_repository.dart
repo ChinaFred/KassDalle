@@ -30,11 +30,18 @@ class ProcessingJobRepository {
     await _col.doc(id).delete();
   }
 
+  /// Les jobs de la file de travail : une relance d'analyse n'en fait pas partie
+  /// (voir [ProcessingJobType.recipeRerun]).
+  static List<ProcessingJob> _queueJobs(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) => docs
+      .map((doc) => ProcessingJob.fromFirestore(doc.id, doc.data()))
+      .where((job) => job.type != ProcessingJobType.recipeRerun)
+      .toList();
+
   Stream<List<ProcessingJob>> watchRecentByUser(String uid) {
     return _col.where('created_by', isEqualTo: uid).snapshots().map((snapshot) {
-      final list = snapshot.docs
-          .map((doc) => ProcessingJob.fromFirestore(doc.id, doc.data()))
-          .toList();
+      final list = _queueJobs(snapshot.docs);
       list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       return list.take(100).toList(growable: false);
     });
@@ -43,9 +50,7 @@ class ProcessingJobRepository {
   /// Tous les jobs — réservé à l'admin.
   Stream<List<ProcessingJob>> watchAll() {
     return _col.snapshots().map((snapshot) {
-      final list = snapshot.docs
-          .map((doc) => ProcessingJob.fromFirestore(doc.id, doc.data()))
-          .toList();
+      final list = _queueJobs(snapshot.docs);
       list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       return list;
     });

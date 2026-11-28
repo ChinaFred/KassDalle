@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'assign_book_sheet.dart';
 import 'work_queue_batch.dart';
+import 'new_analyses_section.dart';
 import 'work_queue_widgets.dart';
 import '../../../auth/presentation/auth_providers.dart';
 import '../../../books/presentation/book_providers.dart';
@@ -833,6 +834,7 @@ class _WorkQueueScreenState extends ConsumerState<WorkQueueScreen> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             children: [
+              const NewAnalysesSection(),
               SizedBox(
                 height: MediaQuery.sizeOf(context).height * 0.7,
                 child: AppEmptyState(
@@ -870,7 +872,10 @@ class _WorkQueueScreenState extends ConsumerState<WorkQueueScreen> {
     }
 
     // Construction de la liste
-    final listItems = <Widget>[];
+    final listItems = <Widget>[
+      // Les relances d'analyse, à part des brouillons (ticket #243).
+      const NewAnalysesSection(),
+    ];
 
     final duplicatesLabel = pendingDuplicatesLabel(pendingDuplicates);
     if (duplicatesLabel != null) {

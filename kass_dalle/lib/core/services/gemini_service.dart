@@ -903,6 +903,41 @@ class GeminiService {
     return UrlImportQuota.fromMap(Map<String, dynamic>.from(data as Map));
   }
 
+  // ── Relance de l'analyse d'une recette ──────────────────────────────────────
+
+  /// Lance la relance de l'analyse de [recipeId] depuis son scan original.
+  ///
+  /// [model] : `null` pour « Réglage du poste », sinon un identifiant de
+  /// `kRerunModelChoices`. Réponse `{status, runId?, message?}` ; `status` vaut
+  /// `queued`, `already_running`, `quota_exceeded` ou `scan_missing`.
+  Future<Map<String, dynamic>> startRecipeRerun({
+    required String recipeId,
+    String? model,
+  }) async {
+    final data = await _call('startRecipeRerunFn', {
+      'recipeId': recipeId,
+      'model': ?model,
+    });
+    return Map<String, dynamic>.from(data as Map);
+  }
+
+  /// Tranche une analyse : [replace] réécrit la recette, sinon la copie est
+  /// supprimée. [candidateIndex] ne sert que si le serveur n'a pas désigné la
+  /// recette de la page.
+  Future<void> applyRecipeRerun({
+    required String recipeId,
+    required String runId,
+    required bool replace,
+    int? candidateIndex,
+  }) async {
+    await _call('applyRecipeRerunFn', {
+      'recipeId': recipeId,
+      'runId': runId,
+      'decision': replace ? 'replace' : 'keep',
+      'candidateIndex': ?candidateIndex,
+    });
+  }
+
   // ── Tickets ─────────────────────────────────────────────────────────────────
   //
   // Aucun appel d'IA : ces callables passent ici pour le contournement web du

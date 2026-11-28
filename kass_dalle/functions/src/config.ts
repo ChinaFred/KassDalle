@@ -290,6 +290,12 @@ export const COLL_SCAN_SPEND = "scan_spend";
 export const COLL_URL_IMPORT_DAILY = "url_import_daily";
 
 /**
+ * Relances d'analyse du jour, par compte — `{uid}_{AAAA-MM-JJ}` (jour UTC).
+ * Compteur du plafond de `startRecipeRerunFn`. Écrit par les Functions seulement.
+ */
+export const COLL_RERUN_DAILY = "recipe_rerun_daily";
+
+/**
  * Recherches web du jour, par compte — `{uid}_{AAAA-MM-JJ}` (jour UTC).
  *
  * Compteur du plafond quotidien de `searchWebRecipesFn`, sur le modèle de

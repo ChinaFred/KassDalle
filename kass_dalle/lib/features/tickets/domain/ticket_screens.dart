@@ -36,6 +36,7 @@ const Map<String, String> kTicketScreenNames = {
   '/scan': 'Scan',
   '/drafts': 'Brouillons',
   '/drafts/:recipeId': 'Relecture d\'un brouillon',
+  '/drafts/analyses/:recipeId/:runId': 'Comparaison d\'une nouvelle analyse',
   '/processing': 'Traitements',
   '/search': 'Explorer',
   '/search/meal-workshop': 'Atelier repas',

@@ -699,6 +699,7 @@ class QueueJobTile extends StatelessWidget {
     ProcessingJobType.bookCoverScan => Icons.photo_camera_outlined,
     ProcessingJobType.bookDocumentScan => Icons.auto_stories_outlined,
     ProcessingJobType.recipeUrlImport => Icons.link,
+    ProcessingJobType.recipeRerun => Icons.refresh,
   };
 
   String _labelType(ProcessingJobType type) => switch (type) {
@@ -706,6 +707,7 @@ class QueueJobTile extends StatelessWidget {
     ProcessingJobType.bookCoverScan => 'Scan couverture',
     ProcessingJobType.bookDocumentScan => 'Scan livre',
     ProcessingJobType.recipeUrlImport => 'Lien web',
+    ProcessingJobType.recipeRerun => 'Relance d\'analyse',
   };
 
   String _formatDate(DateTime dt) {

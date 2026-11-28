@@ -344,6 +344,23 @@ beforeEach(async () => {
       type: "recipeUrlImport",
       error_code: "page_blocked",
     },
+    // Relance d'analyse (ticket #243) : le job et ses analyses sont écrits par
+    // le serveur seul.
+    "processing_jobs/rerun-error": {
+      created_by: EDITOR,
+      status: "error",
+      type: "recipeRerun",
+    },
+    "recipes/editor-own/analyses/run-editor": {
+      requested_by: EDITOR,
+      recipe_created_by: EDITOR,
+      status: "done",
+    },
+    "recipes/editor-own/analyses/run-admin": {
+      requested_by: PERSONAS.admin.uid,
+      recipe_created_by: EDITOR,
+      status: "done",
+    },
     "planned_meals/m1": { uid: READER, group_id: null, date: "2026-10-09" },
     "planned_meals/m-editor": {
       uid: EDITOR,
@@ -4248,6 +4265,53 @@ describe("processing_jobs", () => {
         type: "recipeUrlImport",
         source_url: "http://169.254.169.254/",
       }),
+    );
+  });
+
+  it("un éditeur ne crée pas lui-même une relance d'analyse", async () => {
+    await assertFails(
+      db("editor").doc("processing_jobs/new").set({
+        created_by: EDITOR,
+        status: "queued",
+        type: "recipeRerun",
+        recipe_id: "editor-own",
+        model: "claude-opus-5",
+      }),
+    );
+  });
+
+  it("le propriétaire d'une relance en échec ne la remet pas en file", async () => {
+    await assertFails(
+      db("editor").doc("processing_jobs/rerun-error").update({ status: "queued" }),
+    );
+  });
+
+  it("une analyse se lit par qui l'a lancée, par le créateur de la recette et par l'administrateur", async () => {
+    await assertSucceeds(db("editor").doc("recipes/editor-own/analyses/run-editor").get());
+    // Lancée par l'administrateur sur la recette de l'éditeur : le créateur la lit.
+    await assertSucceeds(db("editor").doc("recipes/editor-own/analyses/run-admin").get());
+    await assertSucceeds(db("admin").doc("recipes/editor-own/analyses/run-editor").get());
+  });
+
+  it("une analyse ne se lit pas par un autre membre", async () => {
+    await assertFails(db("reader").doc("recipes/editor-own/analyses/run-editor").get());
+    await assertFails(db("otherReader").doc("recipes/editor-own/analyses/run-admin").get());
+  });
+
+  it("aucun client n'écrit, ne modifie ni ne supprime une analyse", async () => {
+    await assertFails(
+      db("editor").doc("recipes/editor-own/analyses/new").set({ requested_by: EDITOR }),
+    );
+    await assertFails(
+      db("editor").doc("recipes/editor-own/analyses/run-editor").update({ status: "done" }),
+    );
+    await assertFails(db("editor").doc("recipes/editor-own/analyses/run-editor").delete());
+    await assertFails(db("admin").doc("recipes/editor-own/analyses/run-editor").delete());
+  });
+
+  it("la liste « Nouvelles analyses » se requête par groupe de collections", async () => {
+    await assertSucceeds(
+      db("editor").collectionGroup("analyses").where("requested_by", "==", EDITOR).get(),
     );
   });
 
