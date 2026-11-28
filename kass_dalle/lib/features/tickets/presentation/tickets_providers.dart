@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -170,13 +171,64 @@ final adminAwaitingDeliveryIdsProvider = Provider<Set<String>>((ref) {
   };
 });
 
+/// Identifiants des tickets Reçus ou Validés dont un lancement est en cours
+/// ([ticketLaunchRunState]) : l'administrateur n'a rien à y faire tant que la
+/// session tourne. Un historique pas encore lu ou en erreur n'exclut rien.
+///
+/// Un minuteur recalcule l'ensemble à la plus proche échéance (`retry_after`) :
+/// le ticket revient alors dans le compte, à l'heure où la fiche propose
+/// « Relancer… ».
+final adminRunningLaunchIdsProvider = Provider<Set<String>>((ref) {
+  final tickets = ref.watch(adminTicketsProvider).value ?? const <Ticket>[];
+  final now = DateTime.now();
+  final running = <String>{};
+  DateTime? nextDeadline;
+  for (final t in tickets) {
+    final TicketLaunchAction action;
+    if (t.rawStatus != t.status.value) continue;
+    if (t.status == TicketStatus.received) {
+      action = TicketLaunchAction.analysis;
+    } else if (t.status == TicketStatus.validated) {
+      action = TicketLaunchAction.development;
+    } else {
+      continue;
+    }
+    final launches = ref.watch(ticketLaunchesProvider(t.id)).value;
+    if (launches == null) continue;
+    final analysisAt = action == TicketLaunchAction.analysis
+        ? ref.watch(ticketAnalysisProvider(t.id)).value?.lastAnalysisAt
+        : null;
+    final run = ticketLaunchRunState(
+      launches: launches,
+      action: action,
+      rawStatus: t.rawStatus,
+      now: now,
+      statusChangedAt: t.statusChangedAt,
+      analysisPublishedAt: analysisAt,
+    );
+    if (!run.running) continue;
+    running.add(t.id);
+    final until = run.runningUntil;
+    if (until != null &&
+        (nextDeadline == null || until.isBefore(nextDeadline))) {
+      nextDeadline = until;
+    }
+  }
+  if (nextDeadline != null) {
+    final timer = Timer(nextDeadline.difference(now), ref.invalidateSelf);
+    ref.onDispose(timer.cancel);
+  }
+  return running;
+});
+
 /// Tous les tickets qui attendent l'administrateur : [adminTicketsToProcessIdsProvider]
-/// et [adminAwaitingDeliveryIdsProvider].
+/// moins [adminRunningLaunchIdsProvider], plus [adminAwaitingDeliveryIdsProvider].
 final adminActionTicketIdsProvider = Provider<AsyncValue<Set<String>>>((ref) {
   final awaiting = ref.watch(adminAwaitingDeliveryIdsProvider);
+  final running = ref.watch(adminRunningLaunchIdsProvider);
   return ref
       .watch(adminTicketsToProcessIdsProvider)
-      .whenData((ids) => {...ids, ...awaiting});
+      .whenData((ids) => {...ids.difference(running), ...awaiting});
 });
 
 /// Nombre de tickets à traiter : entrée « Tickets à traiter » du menu et

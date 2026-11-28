@@ -378,6 +378,7 @@ class _AdminTicketList extends ConsumerWidget {
           status: status,
           type: type,
           awaitingDeliveryIds: ref.watch(adminAwaitingDeliveryIdsProvider),
+          runningLaunchIds: ref.watch(adminRunningLaunchIdsProvider),
         );
         if (shown.isEmpty) {
           final todo = status == kAdminTicketTodoFilter && type == null;

@@ -20,6 +20,22 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ## 2026-11-28
 
+### v0.25.1 — fonctionnel
+
+Un ticket dont une session de lancement tourne (« Analyse en cours… » sur un ticket Reçu,
+« Développement en cours… » sur un ticket Validé) ne compte plus dans la pastille du compte, dans
+l'entrée « Tickets à traiter » du menu ni dans la puce « À traiter » d'Admin › Tickets : l'administrateur
+n'a rien à y faire. Le ticket revient dans ces compteurs à l'échéance du lancement, quand la fiche
+propose « Relancer… ». Corrige le ticket #244.
+
+### v0.25.1 — technique
+
+`adminRunningLaunchIdsProvider` (`tickets_providers.dart`) applique `ticketLaunchRunState` aux
+tickets Reçus et Validés et programme un `Timer` sur la plus proche échéance `retry_after`.
+`adminActionTicketIdsProvider` retire ces identifiants ; `filterAdminTickets` reçoit
+`runningLaunchIds`. Client seul : aucun changement de serveur, de règles ni de paquet. Un historique
+des lancements non lu ou en erreur n'exclut aucun ticket.
+
 ### v0.25.0 — fonctionnel
 
 Dans « Répondre » (Admin › Tickets), le bouton « Insérer les questions (N) » copie dans le champ
