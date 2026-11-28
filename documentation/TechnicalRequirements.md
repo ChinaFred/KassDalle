@@ -4368,7 +4368,11 @@ l'application à jour pour décider. ». Les identifiants « à traiter »
 aucune requête hors administrateur), auxquels `adminActionTicketIdsProvider` ajoute les tickets En cours
 dont la PR est prête à livrer (`adminAwaitingDeliveryIdsProvider` : `isTicketAwaitingDelivery`, lecture de
 `ticketDeliveryProvider` et `ticketLaunchesProvider` des seuls tickets En cours ; `filterAdminTickets`
-reçoit le même ensemble par `awaitingDeliveryIds`), donnent `adminTicketsToProcessCountProvider` (entrée « Tickets à
+reçoit le même ensemble par `awaitingDeliveryIds`), et dont elle retire les tickets Reçus ou Validés
+dont un lancement est en cours (`adminRunningLaunchIdsProvider` : `ticketLaunchRunState` sur
+`ticketLaunchesProvider` et, pour un ticket Reçu, `ticketAnalysisProvider` ; un `Timer` sur la plus
+proche échéance `retry_after` recalcule l'ensemble ; un historique non lu ou en erreur n'exclut rien ;
+`filterAdminTickets` reçoit le même ensemble par `runningLaunchIds`), donnent `adminTicketsToProcessCountProvider` (entrée « Tickets à
 traiter » et puce « À traiter (N) ») et, pour l'administrateur, `accountTicketsBadgeCountProvider`
 (pastille chiffrée de la puce du compte). Les autres rôles y lisent `unseenTicketsCountProvider`
 (`Ticket.hasUnseenUpdate`, tout statut sauf `sending`), qui vaut 0 pour l'administrateur. Le filtre de statut
