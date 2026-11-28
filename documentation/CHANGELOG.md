@@ -20,6 +20,12 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ## 2026-11-28
 
+### v0.25.1 — fonctionnel
+
+Dans la feuille « Dans quels livres ? » de la planification (`/planning/batch`), un livre dont le titre
+n'est pas lisible s'affichait sous son identifiant. Il s'affiche maintenant « Livre partagé ». La feuille
+attend aussi, six secondes au plus, que la liste des livres soit chargée avant de s'ouvrir. Ticket #248.
+
 ### v0.25.0 — fonctionnel
 
 Dans « Répondre » (Admin › Tickets), le bouton « Insérer les questions (N) » copie dans le champ
