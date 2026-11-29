@@ -1728,7 +1728,9 @@ Le statut d'un ticket suit son Issue, sans geste dans l'application (diagramme e
 - **À traiter.** Un ticket Reçu, Analysé ou Validé attend une action de l'Admin (une décision, une réponse ou le lancement du
   développement). Un ticket En cours y entre aussi quand sa pull request est prête à livrer et que
   « Livrer » est offert ; un ticket En cours sans PR prête, ou dont la livraison tourne, n'y est
-  pas. Leur nombre entre dans la pastille de la puce du compte (lecteur d'écran : « N élément(s) en
+  pas. Un ticket Reçu ou Validé dont un lancement de session est en cours (« Analyse en cours… »,
+  « Développement en cours… ») n'y est pas non plus ; il y revient à l'échéance du lancement.
+  Le nombre de ces tickets entre dans la pastille de la puce du compte (lecteur d'écran : « N élément(s) en
   attente : … ») et s'affiche sur l'icône de l'entrée « Tickets à traiter » du menu du compte,
   quand il dépasse zéro (« N ticket(s) de membres à traiter »). Ni l'entrée ni cette part de la
   pastille n'existent pour un Editor ou un Reader.

@@ -351,7 +351,8 @@ const kAdminTicketAnomalyFilter = 'anomaly';
 /// Filtre « À traiter » : tickets qui attendent une action de l'administrateur.
 /// Reçus, Analysés ou Validés ([kAdminTicketToProcessStatuses]), plus les
 /// tickets En cours dont la PR est prête à livrer ([isTicketAwaitingDelivery]).
-/// Même ensemble que le compteur de la pastille.
+/// Hors tickets dont un lancement de session est en cours. Même ensemble que
+/// le compteur de la pastille.
 const kAdminTicketTodoFilter = 'todo';
 
 /// Statuts comptés « à traiter » : la requête du compteur et le filtre.
@@ -391,18 +392,22 @@ bool isTicketAwaitingDelivery(
 ///
 /// [awaitingDeliveryIds] : les tickets En cours qui attendent une livraison
 /// ([isTicketAwaitingDelivery]), comptés « À traiter » en plus des statuts.
+/// [runningLaunchIds] : les tickets dont un lancement est en cours, exclus de
+/// « À traiter ».
 List<Ticket> filterAdminTickets(
   List<Ticket> tickets, {
   required String? status,
   required TicketType? type,
   Set<String> awaitingDeliveryIds = const {},
+  Set<String> runningLaunchIds = const {},
 }) {
   return tickets.where((t) {
     if (type != null && t.type != type) return false;
     if (status == null) return true;
     if (status == kAdminTicketAnomalyFilter) return t.isInAnomaly;
     if (status == kAdminTicketTodoFilter) {
-      return isTicketToProcess(t) || awaitingDeliveryIds.contains(t.id);
+      if (awaitingDeliveryIds.contains(t.id)) return true;
+      return isTicketToProcess(t) && !runningLaunchIds.contains(t.id);
     }
     return t.status.value == status;
   }).toList();
