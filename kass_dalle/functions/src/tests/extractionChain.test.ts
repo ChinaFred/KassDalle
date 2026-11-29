@@ -1100,6 +1100,13 @@ describe("ustensiles écrits comme ingrédients", () => {
     assert.match(COOKLANG_RULES, /papier sulfurisé.*JAMAIS des ingrédients \(@\)/s);
   });
 
+  test("les règles CookLang du refine et de la génération séparent l'aliment de sa préparation", () => {
+    assert.match(COOKLANG_RULES, /sans quantité ni préparation/);
+    assert.match(COOKLANG_RULES, /@oignons\{2\} hachés, jamais @haché d'oignons\{2\}/);
+    assert.match(COOKLANG_RULES, /va dans "note"/);
+    assert.match(COOKLANG_RULES, /@porc haché\{250%g\}/);
+  });
+
   test("withoutUtensils retire l'entrée et réécrit @ en #", () => {
     const tagged = taggedGravlax({
       cooklang: gravlaxCooklang.replace(

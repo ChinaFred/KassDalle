@@ -153,10 +153,12 @@ class DraftReviewService {
     final ingredientsRaw = raw['ingredients'] as List?;
     final ingredients = ingredientsRaw?.map((e) {
       final m = Map<String, dynamic>.from(e as Map);
+      final note = (m['note'] as String?)?.trim();
       return RecipeIngredient(
         name: m['name'] as String? ?? '',
         qty: m['qty'] as String? ?? '',
         unit: m['unit'] as String? ?? '',
+        note: (note == null || note.isEmpty) ? null : note,
       );
     }).toList();
 

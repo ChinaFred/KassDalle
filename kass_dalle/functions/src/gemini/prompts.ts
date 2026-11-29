@@ -85,6 +85,7 @@ Retourne UNIQUEMENT le contenu CookLang corrigé, sans explication, sans markdow
 export const COOKLANG_RULES = String.raw`
 Règles CookLang (OBLIGATOIRES) :
 - Ingrédients : @nom{quantité%unité} — ex : @farine{200%g}, @oeufs{2}, @sel{}
+- Nom d'un ingrédient : le nom de l'@ingrédient est l'aliment, au plus simple, sans quantité ni préparation. La préparation (haché, émincé, râpé, ciselé, en dés) s'écrit en texte après le balisage — @oignons{2} hachés, jamais @haché d'oignons{2} — et va dans "note" de la liste "ingredients". La couleur, la variété et l'espèce font partie du nom : @poivron rouge{1}, @oignon rouge{1}, @lentilles corail{200%g}. Un produit qui change avec la préparation garde ce mot dans son nom : @porc haché{250%g}, @bœuf haché{400%g}.
 - Matériel : #nom{} — ex : #four{}, #poêle{}
 - Temps : ~{hh:mm:ss} — ex : ~{0:30:00} pour 30 minutes, ~{1:30:00} pour 1h30
 - Sections de préparation (quand la recette a plusieurs parties distinctes) : == Nom de section ==
