@@ -11,6 +11,7 @@ import '../../recipes/domain/allergens.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../recipes/domain/storage_advice.dart';
 import '../../groups/presentation/group_providers.dart';
+import '../../books/domain/book.dart';
 import '../../books/presentation/book_providers.dart';
 import '../domain/calendar_event_description.dart';
 import '../domain/meal_candidates.dart';
@@ -677,19 +678,10 @@ class _BatchPlanningScreenState extends ConsumerState<BatchPlanningScreen> {
   /// Le choix se fait parmi ce qui peut réellement être trouvé, pas parmi
   /// tout ce qui existe : un livre sans recette validée ni brouillon
   /// n'apporterait qu'une case à cocher qui ne changerait jamais rien.
-  List<({String id, String titre})> _booksInPool() {
-    final Map<String, String> titles = {
-      for (final book in ref.read(accessibleBooksProvider).value ?? const [])
-        book.id: book.titre,
-    };
-    final ids = <String>{
-      for (final r in _allRecipes)
-        if (r.bookId != null && r.bookId!.isNotEmpty) r.bookId!,
-    };
-    final books = [for (final id in ids) (id: id, titre: titles[id] ?? id)]
-      ..sort((a, b) => a.titre.toLowerCase().compareTo(b.titre.toLowerCase()));
-    return books;
-  }
+  List<({String id, String titre})> _booksInPool() => booksForPool(
+    recipes: _allRecipes,
+    knownBooks: ref.read(accessibleBooksProvider).value ?? const [],
+  );
 
   /// Enregistre le périmètre choisi, pour qu'il retrouve l'utilisateur à sa
   /// prochaine ouverture de l'écran — pas seulement pendant cette session.
@@ -737,6 +729,10 @@ class _BatchPlanningScreenState extends ConsumerState<BatchPlanningScreen> {
   /// [replaceExisting] efface d'abord les créneaux remplis ; sinon les choix
   /// déjà faits (manuels ou IA) sont conservés.
   Future<void> _generateWithAI({bool replaceExisting = false}) async {
+    // Les livres peuvent ne pas être arrivés : on attend leur chargement pour
+    // ne pas figer une liste sans titres dans la feuille.
+    await _waitForBooks();
+    if (!mounted) return;
     final books = _booksInPool();
     // La question AVANT tout effacement : annuler la feuille ne doit pas vider
     // l'écran de ce qui y était déjà.
@@ -756,6 +752,26 @@ class _BatchPlanningScreenState extends ConsumerState<BatchPlanningScreen> {
     _selectedBookIds = scope.bookIds;
     unawaited(_persistSearchScope(scope));
     await _runGeneration(scope, replaceExisting: replaceExisting);
+  }
+
+  /// Attend que la liste des livres accessibles soit chargée (6 s au plus).
+  Future<void> _waitForBooks() async {
+    if (!ref.read(accessibleBooksProvider).isLoading) return;
+    final done = Completer<void>();
+    final sub = ref.listenManual(accessibleBooksProvider, (_, next) {
+      if (!next.isLoading && !done.isCompleted) done.complete();
+    });
+    try {
+      await done.future.timeout(const Duration(seconds: 6));
+    } on TimeoutException catch (e, stackTrace) {
+      reportUnexpectedError(
+        feature: 'batchPlanningScreen.waitForBooks',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      sub.close();
+    }
   }
 
   /// « Réessayer avec l'IA » : les créneaux que Kass'Dalle a remplis faute de
@@ -3475,4 +3491,29 @@ bool isConcurrencyRefusal(GeminiCallableException e) {
   return details is Map &&
       details['scope'] == kAiBudgetScope &&
       details['reason'] == 'concurrency';
+}
+
+/// Libellé d'un livre dont le titre n'est pas lisible par l'utilisateur
+/// (livre de la famille hors de ses groupes, ou livres pas encore chargés).
+const kUnknownBookTitle = 'Livre partagé';
+
+/// Livres portés par [recipes], triés par titre. Un identifiant n'est jamais
+/// affiché : sans titre connu dans [knownBooks], le livre s'appelle
+/// [kUnknownBookTitle].
+@visibleForTesting
+List<({String id, String titre})> booksForPool({
+  required List<Recipe> recipes,
+  required List<Book> knownBooks,
+}) {
+  final titles = {
+    for (final book in knownBooks)
+      if (book.titre.trim().isNotEmpty) book.id: book.titre,
+  };
+  final ids = <String>{
+    for (final r in recipes)
+      if (r.bookId != null && r.bookId!.isNotEmpty) r.bookId!,
+  };
+  return [
+    for (final id in ids) (id: id, titre: titles[id] ?? kUnknownBookTitle),
+  ]..sort((a, b) => a.titre.toLowerCase().compareTo(b.titre.toLowerCase()));
 }
