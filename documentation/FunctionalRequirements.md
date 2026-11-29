@@ -541,6 +541,29 @@ privait le titre de la place dont il manquait.
   possible(s) à trancher ». Il compte les lignes « Doublon possible » et les brouillons marqués
   que l'utilisateur peut valider ou supprimer ; ceux d'un autre membre ne comptent pas.
 - Indicateur de traitements actifs visible dans la zone Brouillons.
+- **Relancer l'analyse IA d'une recette importée d'un scan.** Sur la fiche, l'action « Relancer
+  l'analyse IA » relit le scan original. Elle n'apparaît que pour une recette importée d'une page ou
+  d'un livre dont le scan est encore rattaché (« Supprimer le scan source » la retire), et pour un
+  éditeur ou un administrateur qui peut modifier la recette : le lecteur ne la voit pas, elle n'est
+  jamais grisée. Une boîte de confirmation propose le modèle — « Réglage du poste » (le moteur choisi
+  dans Admin › Moteur d'IA) ou Opus 5, Sonnet 5, Haiku 4.5 —, le nombre de pages relues et un coût
+  estimé, lu de la grille tarifaire (« Coût estimé : inconnu » sans grille ; « selon le réglage du
+  poste » quand aucun modèle n'est choisi). Limites : 5 relances par jour et par compte, une relance
+  en cours par recette (« Une analyse de cette recette est déjà en cours. »), en plus du plafond du jour
+  de l'IA. Scan supprimé de Storage : « Le scan original est introuvable. », rien n'est facturé.
+  **La recette actuelle ne change pas.** Le résultat apparaît dans une section à part de cette file,
+  « Nouvelles analyses » (repliable, avec son compteur ; absente quand elle est vide), séparée des
+  brouillons, avec l'état « En cours », « Prête à comparer », « À choisir » ou « Échec ». Elle n'entre ni
+  dans un livre, ni dans la recherche, ni dans le planning. Un appui ouvre la comparaison : titre, parts,
+  temps, ingrédients, étapes et alertes de fidélité, côte à côte à partir de 900 px, en deux onglets
+  « Actuelle » et « Nouvelle » sur téléphone ; les lignes ajoutées ou retirées sont marquées (« Voir les
+  différences »). Une page à plusieurs recettes sans titre correspondant demande de choisir laquelle
+  comparer. « Remplacer par la nouvelle analyse », après confirmation, réécrit le texte, les
+  ingrédients, les temps et les parts de la recette ; annotations, notes, livre, photos, statut validé,
+  confidentialité et champs corrigés à la main (rôle dans un repas, styles) restent en place, et
+  la version précédente n'est pas conservée. « Garder la recette actuelle » supprime la nouvelle
+  analyse. Une seconde relance remplace la précédente non tranchée. Un import par lien n'est pas
+  concerné (le fichier source est un texte).
 - **Sélection multiple.** Le bouton « Sélectionner » de la barre du haut, ou un appui long sur
   une ligne, fait apparaître une case sur chaque ligne. « Tout sélectionner » coche ce qui est
   affiché. En vue Groupe familial ou Tous les utilisateurs, la case d'une section coche les

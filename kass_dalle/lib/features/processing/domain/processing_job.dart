@@ -39,6 +39,11 @@ enum ProcessingJobType {
   /// Import d'une recette depuis un lien. Créé par le serveur seulement
   /// (`importRecipeFromUrlFn`), jamais par le client.
   recipeUrlImport,
+
+  /// Relance de l'analyse d'une recette depuis son scan. Créé par le serveur
+  /// seulement (`startRecipeRerunFn`). Absent de la file de travail : son
+  /// résultat se lit dans « Nouvelles analyses » (`recipes/{id}/analyses`).
+  recipeRerun,
 }
 
 /// Code d'échec d'un import par lien (`error_code`), écrit par le serveur.

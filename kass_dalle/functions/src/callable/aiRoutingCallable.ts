@@ -187,6 +187,19 @@ export const ROUTABLE_FEATURES: Array<{
   { id: "transcription_page", label: "Transcription d'une page", group: "Import" },
   { id: "recipe_tagging", label: "Balisage et normalisation d'une recette", group: "Import" },
   { id: "recipe_translation", label: "Traduction d'une recette étrangère", group: "Import" },
+  // Relance de l'analyse d'une recette depuis son scan original. Deux postes
+  // à part des imports : le coût se lit seul, et leur réglage se change sans
+  // toucher aux imports en cours. La traduction reprend `recipe_translation`.
+  {
+    id: "rerun_transcription_page",
+    label: "Relance : transcription d'une page",
+    group: "Relance d'une analyse",
+  },
+  {
+    id: "rerun_recipe_tagging",
+    label: "Relance : balisage et normalisation",
+    group: "Relance d'une analyse",
+  },
   { id: "text_extraction", label: "Extraction depuis un texte libre", group: "Import" },
   { id: "book_cover", label: "Lecture d'une couverture de livre", group: "Import" },
   // Import d'une recette depuis un lien. Deux postes, parce que deux appels :

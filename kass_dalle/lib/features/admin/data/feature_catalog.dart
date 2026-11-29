@@ -30,6 +30,8 @@ const kFeatureProcess = <String, String>{
   'transcription_page': 'Numérisation d\'un livre',
   'recipe_tagging': 'Numérisation d\'un livre',
   'recipe_translation': 'Numérisation d\'un livre',
+  'rerun_transcription_page': 'Relance d\'une analyse',
+  'rerun_recipe_tagging': 'Relance d\'une analyse',
   'scan_extraction': 'Numérisation d\'un livre',
   'document_extraction': 'Numérisation d\'un livre',
   'classify_page': 'Numérisation d\'un livre',
@@ -155,6 +157,18 @@ const kFeatureCatalog = <String, FeatureInfo>{
         'Traduit en français une recette transcrite dans une autre langue et '
         'convertit ses mesures en unités métriques. Appelé seulement quand la '
         'langue détectée n\'est pas le français.',
+  ),
+  'rerun_transcription_page': FeatureInfo(
+    label: 'Relance : transcription d\'une page',
+    description:
+        'Relit le scan original d\'une recette déjà importée, sur demande. Le '
+        'résultat se compare à la recette avant de la remplacer.',
+  ),
+  'rerun_recipe_tagging': FeatureInfo(
+    label: 'Relance : balisage et normalisation',
+    description:
+        'Balise en CookLang la transcription d\'une relance d\'analyse et '
+        'sépare chaque ligne d\'ingrédient.',
   ),
   'scan_extraction': FeatureInfo(
     label: 'Extraction de recettes',

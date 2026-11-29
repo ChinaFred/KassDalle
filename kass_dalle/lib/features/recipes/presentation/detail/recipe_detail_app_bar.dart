@@ -39,6 +39,10 @@ class RecipeDetailAppBar extends ConsumerWidget implements PreferredSizeWidget {
   final VoidCallback onDetachFromBook;
   final VoidCallback onDeleteRecipe;
   final VoidCallback onExportPdf;
+
+  /// « Relancer l'analyse IA » : `null` masque l'action (jamais grisée). Posé
+  /// par l'écran quand `canRerunAnalysis` est vrai.
+  final VoidCallback? onRerunAnalysis;
   final BookReadingContext readingContext;
 
   const RecipeDetailAppBar({
@@ -56,6 +60,7 @@ class RecipeDetailAppBar extends ConsumerWidget implements PreferredSizeWidget {
     required this.onDetachFromBook,
     required this.onDeleteRecipe,
     required this.onExportPdf,
+    this.onRerunAnalysis,
     this.readingContext = const BookReadingContext(),
     this.hauteur = kToolbarHeight,
   });
@@ -163,6 +168,12 @@ class RecipeDetailAppBar extends ConsumerWidget implements PreferredSizeWidget {
             tooltip: RecipeAiUiCopy.appBarActionTooltip,
             icon: Icons.auto_awesome_outlined,
             onPressed: onModifyWithAi,
+          ),
+        if (onRerunAnalysis != null)
+          _ActionCompacte(
+            tooltip: 'Relancer l\'analyse IA',
+            icon: Icons.refresh_outlined,
+            onPressed: onRerunAnalysis,
           ),
         // Copier crée une recette : éditeurs et administrateurs seulement
         // (règle `recipes` create de `firestore.rules`).
@@ -405,6 +416,12 @@ class RecipeDetailAppBar extends ConsumerWidget implements PreferredSizeWidget {
           additionalSourceFileUrls: recipe.additionalSourceFileUrls,
         ),
         OriginalTextButton(recipe: recipe),
+        if (onRerunAnalysis != null)
+          IconButton(
+            icon: const Icon(Icons.refresh_outlined),
+            tooltip: 'Relancer l\'analyse IA',
+            onPressed: onRerunAnalysis,
+          ),
         // Copier crée une recette : éditeurs et administrateurs seulement
         // (règle `recipes` create de `firestore.rules`).
         if (user != null && user!.canEdit && recipe.createdBy != user!.uid)

@@ -832,6 +832,23 @@ service cloud.firestore {
       }
     }
 
+    // Nouvelles analyses d'une recette (`recipes/{id}/analyses/{runId}`) : le
+    // résultat d'une relance de l'analyse IA depuis le scan original, gardé à
+    // côté de la recette jusqu'à « Remplacer » ou « Garder l'actuelle ». Écrit
+    // par le serveur seul (`recipeRerun.ts`, `recipeRerunCallable.ts`) : la
+    // recette d'origine ne change que sur « Remplacer ». Lu par la personne qui
+    // a lancé la relance, par le créateur de la recette (`recipe_created_by`,
+    // copié sur le document) et par l'administrateur. La règle porte sur le
+    // groupe de collections pour que l'écran « Brouillons & Traitements » liste
+    // toutes les analyses d'un compte en une requête.
+    match /{path=**}/analyses/{runId} {
+      allow read: if isApproved()
+        && (isAdmin()
+            || (isEditor() && resource.data.get('requested_by', '') == request.auth.uid)
+            || resource.data.get('recipe_created_by', '') == request.auth.uid);
+      allow write: if false;
+    }
+
     // Notes de recettes (recipe_ratings) — même confidentialité que la
     // recette notée, lue par `get()` sur `recipe_id`.
     match /recipe_ratings/{ratingId} {
@@ -1195,6 +1212,11 @@ service cloud.firestore {
       // facturés : l'import est réservé aux éditeurs et aux administrateurs.
       // Un lecteur n'importe pas. Le job est toujours créé à son propre nom.
       //
+      // Une relance d'analyse (`recipeRerun`) n'est créée que par
+      // `startRecipeRerunFn`, qui contrôle le droit sur la recette, le modèle
+      // et les plafonds ; son propriétaire ne la relance pas non plus : chaque
+      // relance est facturée, et les plafonds se comptent à la création.
+      //
       // Un import depuis un lien (`recipeUrlImport`) n'est créé que par
       // `importRecipeFromUrlFn`, qui vérifie l'adresse, le doublon et le
       // plafond du jour. Écrit par le client, il les contournerait tous.
@@ -1205,6 +1227,7 @@ service cloud.firestore {
       // file, elles arrêteraient ces imports au statut « Doublon possible ».
       allow create: if isEditor() && request.resource.data.created_by == request.auth.uid
         && request.resource.data.get('type', 'recipeScan') != 'recipeUrlImport'
+        && request.resource.data.get('type', 'recipeScan') != 'recipeRerun'
         && request.resource.data.get('status', 'queued') == 'queued'
         && additionalFileUrlsBounded()
         && !request.resource.data.keys().hasAny([
@@ -1244,6 +1267,7 @@ service cloud.firestore {
                             && ((isExactCancel() && retryCountUnchanged()
                                  && (!isUrlImport() || urlJobInFlight()))
                                 || (isEditor() && request.resource.data.status in ['queued', 'error']
+                                    && resource.data.get('type', 'recipeScan') != 'recipeRerun'
                                     && resource.data.get('status', '') != 'duplicate'
                                     && (!isUrlImport() || urlRelaunchAllowed()))))
                         || (isJobOwner() && isEditor() && isDuplicateResume()));

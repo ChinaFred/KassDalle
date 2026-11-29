@@ -173,6 +173,14 @@ export interface ModelCallContext {
    * rend une phrase élégante et fausse. Le poste choisit donc son soin.
    */
   effort?: "low" | "medium" | "high";
+  /**
+   * Modèle Claude choisi à l'appel, au lieu de celui de la politique.
+   *
+   * Ne vaut que pour les postes de `MODEL_OVERRIDE_FEATURES` (`ai/router.ts`) :
+   * pour tout autre poste, le routeur l'ignore. Le choix d'une relance
+   * d'analyse ne doit pas changer le réglage des imports en cours.
+   */
+  modelOverride?: string;
 }
 
 /**
