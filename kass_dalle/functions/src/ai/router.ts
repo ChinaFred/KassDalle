@@ -167,6 +167,37 @@ export function resolveAnthropicModel(policy: AiRoutingPolicy, feature: string):
     : policy.anthropicModel;
 }
 
+/**
+ * Postes dont l'appel peut désigner son modèle (`ctx.modelOverride`).
+ *
+ * Les deux postes de la relance d'une analyse seulement. Le routeur est le
+ * passage unique de tous les appels d'IA : une option ouverte à tous les postes
+ * laisserait un appelant contourner le réglage d'Admin › Moteur d'IA.
+ */
+export const MODEL_OVERRIDE_FEATURES: readonly string[] = [
+  "rerun_transcription_page",
+  "rerun_recipe_tagging",
+];
+
+/**
+ * Politique effective d'un appel : celle de Firestore, avec le modèle choisi à
+ * l'appel pour un poste de `MODEL_OVERRIDE_FEATURES`. Tout autre poste, ou un
+ * modèle vide, rend la politique reçue. La politique reçue n'est jamais
+ * modifiée : elle est mise en cache et partagée entre les appels.
+ */
+export function applyModelOverride(
+  policy: AiRoutingPolicy,
+  ctx: ModelCallContext,
+): AiRoutingPolicy {
+  const model = typeof ctx.modelOverride === "string" ? ctx.modelOverride.trim() : "";
+  if (!model || !MODEL_OVERRIDE_FEATURES.includes(ctx.feature)) return policy;
+  return {
+    ...policy,
+    features: { ...policy.features, [ctx.feature]: "anthropic" },
+    anthropicModels: { ...policy.anthropicModels, [ctx.feature]: model },
+  };
+}
+
 function isEffort(value: unknown): value is "low" | "medium" | "high" {
   return value === "low" || value === "medium" || value === "high";
 }
@@ -463,7 +494,7 @@ interface CallModelArgs {
 }
 
 async function callModelWithinBudget(args: CallModelArgs): Promise<ModelCallResult> {
-  const policy = await getAiRoutingPolicy();
+  const policy = applyModelOverride(await getAiRoutingPolicy(), args.ctx);
   const anthropicAvailable = anthropicApiKey() != null;
   let primary = resolveProvider(policy, args.ctx.feature, anthropicAvailable);
 

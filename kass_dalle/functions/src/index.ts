@@ -73,6 +73,9 @@ export {
   ensureWebBookFn,
 } from "./callable/urlImportCallable";
 
+// Relance de l'analyse d'une recette depuis son scan : lancement, puis « Remplacer » / « Garder ».
+export { startRecipeRerunFn, applyRecipeRerunFn } from "./callable/recipeRerunCallable";
+
 // « Chercher sur le web » (Explorer) : recherche Google ancrée, pages résolues,
 // plafond du jour et cache partagé. Tous les rôles approuvés.
 export { searchWebRecipesFn } from "./callable/webSearchCallable";

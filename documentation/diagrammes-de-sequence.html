@@ -163,6 +163,7 @@
       <li><a href="#reconciliation">Réconciliation mensuelle</a></li>
       <li><a href="#reprise">Reprise d'un job échoué</a></li>
       <li><a href="#moteur">Changement de moteur d'IA</a></li>
+      <li><a href="#relance-analyse">Relance de l'analyse depuis le scan</a></li>
       <li><a href="#pdf">Export PDF d'une recette</a></li>
       <li><a href="#texte-colle">Import d'un texte collé</a></li>
       <li><a href="#annoter">Annoter et noter une recette</a></li>
@@ -5221,6 +5222,59 @@ sequenceDiagram
         (<code>target_portions</code>) : une recette liée écrite pour 6 et posée pour 4 s'affiche
         pour 4 depuis le repas et pour 6 depuis sa fiche. Chaque pose crée un repas de plus qui
         pointe les mêmes brouillons ; après la première, le panneau ne crée plus de brouillon.
+      </figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2 id="relance-analyse"><span class="n">21</span>Relance de l'analyse d'une recette depuis son scan</h2>
+    <p class="sec-note">
+      La relance ne touche pas la recette : elle écrit une copie attachée, que seul « Remplacer »
+      applique.
+      <span class="path">recipe_detail_screen.dart → recipeRerunCallable.ts → recipeProcessor.ts
+      (processRerunJob) → recipes/{id}/analyses/{runId} → analysis_compare_screen.dart</span>
+    </p>
+    <figure class="fig">
+      <div class="canvas">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as Éditeur ou admin
+  participant C as Client
+  participant S as startRecipeRerunFn
+  participant P as recipeProcessor
+  participant M as callModel
+  participant A as recipes/{id}/analyses/{runId}
+  participant R as applyRecipeRerunFn
+
+  U->>C: Relancer l'analyse IA, modèle choisi, confirmation
+  C->>S: recipeId, model (null = réglage du poste)
+  S->>S: droit sur la recette, scan présent, modèle de la liste fermée
+  alt relance déjà en cours ou plafond de 5 atteint
+    S-->>C: already_running / quota_exceeded
+  else
+    S->>A: status = running
+    S->>P: job recipeRerun, via jobDispatcher
+    P->>M: rerun_transcription_page (modelOverride)
+    P->>M: recipe_translation, si la langue n'est pas le français
+    P->>M: rerun_recipe_tagging (modelOverride)
+    P->>A: candidates, chosen_index, status = done
+    Note over P,A: aucune écriture dans recipes/{id}
+  end
+  U->>C: ouvre « Nouvelles analyses », compare
+  alt Remplacer, après confirmation
+    C->>R: decision = replace
+    R->>R: réécrit texte, ingrédients, temps, parts de la recette
+    R->>A: supprime la copie
+  else Garder l'actuelle
+    C->>R: decision = keep
+    R->>A: supprime la copie
+  end
+</pre>
+      </div>
+      <figcaption>
+        <b>Le modèle choisi n'agit que sur cet appel.</b> <code>modelOverride</code> est ignoré
+        par le routeur pour tout autre poste ; la politique d'Admin › Moteur d'IA ne change pas.
       </figcaption>
     </figure>
   </section>

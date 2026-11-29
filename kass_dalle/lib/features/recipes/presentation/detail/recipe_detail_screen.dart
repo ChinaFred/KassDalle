@@ -33,6 +33,8 @@ import 'tabs/photos_tab.dart';
 import 'tabs/prepare_tab.dart';
 import 'recipe_detail_annotations.dart';
 import 'recipe_detail_app_bar.dart';
+import 'recipe_rerun_dialog.dart';
+import '../../domain/recipe_analysis.dart';
 import 'recipe_text_zoom.dart';
 import '../../../../core/services/error_reporting.dart';
 import '../../../../core/widgets/app_states.dart';
@@ -472,6 +474,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen>
               basePortions: _basePortions,
               selectedPortions: _selectedPortions,
             ),
+            onRerunAnalysis: canRerunAnalysis(recipe, user)
+                ? () => showRecipeRerunDialog(context, ref, recipe)
+                : null,
           ),
           body: BookReaderViewport(
             position: readingPosition,

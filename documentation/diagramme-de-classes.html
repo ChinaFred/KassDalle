@@ -1117,6 +1117,27 @@ classDiagram
     +List~String~ items
   }
 
+  class RecipeAnalysis {
+    +String id
+    +String recipeId
+    +String requestedBy
+    +RecipeAnalysisStatus status
+    +String? model
+    +int pages
+    +int? chosenIndex
+    +List~AnalysisCandidate~ candidates
+    +fromFirestore(id, data) RecipeAnalysis$
+  }
+
+  class AnalysisCandidate {
+    +String titre
+    +String rawCooklang
+    +String draftCooklang
+    +int? portions
+    +List~AnalysisIngredient~ ingredients
+    +String? fidelityLevel
+  }
+
   class OriginalText {
     +String langue
     +String titre
