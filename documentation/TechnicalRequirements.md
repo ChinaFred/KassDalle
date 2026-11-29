@@ -271,7 +271,8 @@ firestore/
 ├── books/{bookId}/
 ├── recipes/{recipeId}/
 │   ├── annotations/{annotationId}/
-│   └── origine/texte                              ← texte d'avant traduction, écrit par le serveur seul
+│   ├── origine/texte                              ← texte d'avant traduction, écrit par le serveur seul
+│   └── analyses/{runId}                           ← nouvelle analyse d'une relance, écrite par le serveur seul
 ├── recipe_ratings/{uid}_{recipeId}/
 ├── groups/{groupId}/
 ├── invitations/{invitationId}/                    ← invitations par e-mail, écrites par le serveur seul
@@ -292,6 +293,7 @@ firestore/
 ├── ai_daily_spend/{uid}_{AAAA-MM-JJ}/
 ├── scan_spend/{scanId}/                           ← compteur et plafond d'un import de livre
 ├── url_import_daily/{uid}_{AAAA-MM-JJ}/           ← compteur du plafond d'imports par lien
+├── recipe_rerun_daily/{uid}_{AAAA-MM-JJ}/         ← compteur du plafond de relances d'analyse (5 par jour)
 ├── web_search_daily/{uid}_{AAAA-MM-JJ}/           ← compteur du plafond de recherches web
 ├── meal_workshop_daily/{uid}_{AAAA-MM-JJ}/        ← compteur du plafond de tours de l'atelier repas
 ├── web_search_cache/{sha256}/                     ← cache partagé des recherches web, 7 jours
@@ -1301,7 +1303,7 @@ Jobs de traitement asynchrone pour scans recettes/livres et imports par lien.
 | Champ | Type | Description |
 |---|---|---|
 | `id` | `String` | ID auto-généré Firestore |
-| `type` | `String` | Enum : `recipeScan` \| `bookCoverScan` \| `bookDocumentScan` \| `recipeUrlImport`. Le dernier n'est créé que par `importRecipeFromUrlFn` : les règles refusent sa création par le client |
+| `type` | `String` | Enum : `recipeScan` \| `bookCoverScan` \| `bookDocumentScan` \| `recipeUrlImport` \| `recipeRerun`. Les deux derniers ne sont créés que par `importRecipeFromUrlFn` et `startRecipeRerunFn` : les règles refusent leur création par le client, et le propriétaire d'un `recipeRerun` ne le remet pas en file. Un `recipeRerun` porte `recipe_id`, `analysis_id`, `model` (`null` : réglage du poste) et `source_owner` (le créateur de la recette : le scan se lit sous `scans/{source_owner}/`) ; il n'apparaît pas dans la file de travail du client |
 | `status` | `String` | Enum : `queued` \| `processing` \| `done` \| `error` \| `rejected` \| `duplicate`. `duplicate` (« Doublon possible ») : posé par `recipeProcessor` sur un import de page arrêté après la transcription, voir « Statut `duplicate` » ci-dessous |
 | `created_by` | `String` | UID du demandeur |
 | `created_at` | `Timestamp` | Date de creation |
@@ -1556,6 +1558,37 @@ sous-collection ne disparaît pas avec son document. Best-effort : un échec est
 règles ne laissent plus lire, puisque la recette n'existe plus.
 
 ---
+
+### 3.6 ter Sous-collection `recipes/{recipeId}/analyses` — les nouvelles analyses (v0.25.1)
+
+Résultat d'une **relance de l'analyse IA depuis le scan original** (ticket #243). Une copie attachée à la
+recette : elle n'apparaît ni dans les livres, ni dans la recherche, ni dans les brouillons ordinaires, ni
+dans le planning. La recette d'origine n'est écrite que par « Remplacer » (`applyRecipeRerunFn`). Écrit par le
+serveur seul ; lu par la personne qui a lancé la relance, par le créateur de la recette et par l'administrateur.
+
+| Champ | Type | Détail |
+|---|---|---|
+| `status` | `String` | `running` (créé par `startRecipeRerunFn`), `done` ou `error` (`processRerunJob`, `recipeProcessor.ts`) |
+| `recipe_id`, `recipe_titre` | `String` | La recette relancée et son titre au lancement |
+| `recipe_created_by` | `String` | Le créateur de la recette : l'administrateur peut relancer la recette d'un autre membre, qui la lit alors dans « Nouvelles analyses » |
+| `requested_by` | `String` | Qui a lancé la relance ; clé de la requête par groupe de collections (`fieldOverrides` de `firestore.indexes.json`) |
+| `job_id` | `String` | Le job `recipeRerun` qui produit l'analyse |
+| `model` | `String?` | Modèle Claude choisi (`ANTHROPIC_MODEL_CHOICES`), `null` pour « Réglage du poste » |
+| `pages` | `Number` | Pages relues (la première plus `additional_source_file_urls`) |
+| `candidates` | `Array<Map>` | Une recette lue par entrée : `titre`, `raw_cooklang`, `draft_cooklang`, `portions`, `prep_time`, `cook_time`, `rest_time`, `ingredients`, `ingredients_index`, `fidelity_level`, `fidelity_findings`, `origine` (texte d'avant traduction, sans date), `langue_origine`. Une seule entrée quand le titre désigne la recette de la page |
+| `chosen_index` | `Number?` | Rang de la candidate à comparer ; `null` quand une page à plusieurs recettes n'en désigne aucune : l'écran demande |
+| `recipe_updated_at` | `Timestamp?` | `updated_at` de la recette au lancement ; un écart signale une modification pendant l'analyse |
+| `error_message` | `String?` | Message lisible d'un échec (`Échec` sur la ligne) |
+| `created_at`, `updated_at` | `Timestamp` | |
+
+Une relance en cours (`status: running`, `updated_at` de moins de 30 minutes) bloque une seconde relance sur la
+même recette. Une relance non tranchée est supprimée par la suivante. « Garder l'actuelle » supprime le document.
+« Remplacer » réécrit `titre`, `titre_key`, `raw_cooklang`, `draft_cooklang`, `portions`, `ingredients`,
+`ingredients_index`, `tags.prep_time`, `tags.cook_time`, `tags.rest_time`, `fidelity_level`, `fidelity_findings`,
+`langue_origine` et `origine/texte`, puis supprime le document. Il ne touche ni le statut de validation, ni les
+annotations, ni le livre, ni les images, ni la confidentialité, ni `tags.contains`/`tags.styles` et leurs
+indicateurs `*_manual`. La nutrition est recalculée ensuite par le déclencheur d'écriture. La liste
+d'ingrédients de la relance n'est pas normalisée contre les référentiels : le déclencheur enrichit ce qu'il peut.
 
 ### 3.7 Collection `planned_meals`
 
@@ -3176,6 +3209,18 @@ service cloud.firestore {
       }
     }
 
+    // Nouvelles analyses d'une recette (`recipes/{id}/analyses/{runId}`, v0.25.1) :
+    // lues par qui a lancé la relance, par le créateur de la recette et par
+    // l'administrateur ; écrites par le serveur seul. Règle de groupe de collections :
+    // l'écran « Brouillons & Traitements » les liste toutes en une requête.
+    match /{path=**}/analyses/{runId} {
+      allow read: if isApproved()
+        && (isAdmin()
+            || resource.data.get('requested_by', '') == request.auth.uid
+            || resource.data.get('recipe_created_by', '') == request.auth.uid);
+      allow write: if false;
+    }
+
     // Suivi de l'usage des tokens IA — écrit par les Cloud Functions seules.
     // La règle de création était ouverte au client : n'importe quel compte
     // pouvait inscrire des dépenses imaginaires que la réconciliation aurait
@@ -3203,7 +3248,7 @@ service cloud.firestore {
 | `users/{uid}/planning_runs` | admin | **serveur seul** (`allow write: if false`) — `suggestMealPlanFn` l'écrit, `generateRecipeConceptFn` y incrémente le compteur de conceptions. Le titulaire ne le lit pas ; un client qui l'écrirait remettrait son plafond de conceptions à zéro |
 | `recipe_ratings` | l'auteur, ou tout compte qui peut lire la recette notée (`canReadRecipe` par `get()` sur `recipe_id`) — donc un membre de mes groupes | création par un compte nommé, à son nom (`user_id`), sur une recette qu'il peut lire, sous l'identifiant `{uid}_{recipeId}` et aucun autre : une note par membre et par recette, sans quoi un doublon compterait deux fois dans la moyenne de la famille ; modification et suppression par l'auteur ou un admin, compte nommé et non révoqué, `user_id` et `recipe_id` figés. Création et modification exigent une note bien formée (`isValidRating`) : `rating` entier de 0 à 10, `updated_at` en `timestamp`, aucun autre champ que les quatre du schéma. La famille entière décode les notes d'une recette : une note mal formée ferait échouer l'affichage chez tous |
 | `groups` | membres du groupe, et ses invités (`invited_ids`) | création par un editor ou un admin (`isEditor()`, v0.23.54 : plus le reader), à son nom, soi seul membre, sans invité, avec les seuls champs que `createGroup` écrit (`keys().hasOnly` : `name`, `owner_id`, `member_ids`, `invited_ids`, `created_at` — v0.24.30, ticket #162) ; `owner_id` figé ; cinq mises à jour et elles seules : **gestion** (`isManagement`) par le propriétaire s'il est editor (`isEditor()`, v0.23.54), ou par un admin — renommer, inviter, annuler une invitation, retirer un membre, jamais en ajouter un, le propriétaire restant membre ; **réduction** (`isShrinking`, v0.23.54) par le propriétaire quel que soit son rôle — `invited_ids` et `member_ids` ne font que perdre des comptes, le propriétaire reste membre, rien d'autre ne change (ni nom, ni invitation nouvelle) ; **acceptation** par l'invité — son uid passe de `invited_ids` à `member_ids`, rien d'autre ; **refus** par l'invité — son uid sort de `invited_ids` ; **sortie** d'un membre autre que le propriétaire — son uid sort de `member_ids` (refusée avant la v0.23.19 : « Quitter le groupe » échouait). Acceptation, refus et sortie restent ouverts à tout rôle approuvé. Suppression par le propriétaire quel que soit son rôle, ou par un admin : un reader propriétaire d'un groupe créé avant la v0.23.54 ne peut pas le quitter, la suppression est sa seule sortie. Testé dans `rules-tests` (« groupes — rôle éditeur requis ») |
-| `processing_jobs` | admin, ou propriétaire du job — un éditeur ne lit plus les jobs d'autrui (v0.23.12) ; sa file de travail ne liste que les siens, la vue de tous les jobs est réservée à l'admin | création par un éditeur ou un admin (`isEditor()`), à son propre nom (`created_by == request.auth.uid`) : un `reader` n'importe pas, un job lançant le pipeline facturé (`jobDispatcher`) ; jamais de type `recipeUrlImport`, que seule `importRecipeFromUrlFn` crée après ses contrôles (adresse, doublon, plafond) ; un `recipeUrlImport` ne se relance qu'en `error` de code `timeout` ou sans code, en incrémentant `url_retry_count` de un, deux fois au plus (`urlRelaunchAllowed`), et ne s'annule qu'en `queued` ou `processing` (`urlJobInFlight`) — annuler un job terminé le rendrait relançable ; une annulation, de tout job, laisse `url_retry_count` inchangé (`retryCountUnchanged`), pour qu'elle ne remette pas le compteur à zéro ; le propriétaire ne peut ensuite toucher qu'aux champs de relance et d'annulation, et la relance (retour en `queued`, qui relance le pipeline) exige aussi `isEditor()` — un propriétaire qui n'est pas éditeur ne peut écrire que l'annulation exacte de `cancelJob` (`status: 'error'` et `cancel_requested: true`), car `jobDispatcher` met aussi en file un job au statut absent ou vide ; « Ce n'est pas un doublon » (`isDuplicateResume`) : le propriétaire **éditeur ou administrateur** fait passer un job de `duplicate` à `queued` avec `duplicate_override: true`, en ne touchant que `status`, `duplicate_override`, `error_message`, `current_step` et `updated_at` — `created_recipe_ids` reste en place, `duplicate_override` ne se pose sur aucun autre statut, un lecteur propriétaire ne reprend pas, un import par lien non plus ; à la création, le job naît en `queued` (statut absent admis) et sans aucun des champs que seul le pipeline écrit pour les doublons (`titre_keys`, `titre_key_pages`, `titre_key_titres`, `duplicate_checked`, `duplicates`, `pending_items`, `duplicate_override`) — posés par le client sur un job jamais mis en file, ils arrêteraient les imports suivants du même livre ; une relance par le propriétaire éditeur n'écrit que `queued` ou `error`, jamais `duplicate`, et ne part pas d'un job `duplicate` (seules la reprise et l'annulation en sortent) ; suppression par un admin, par le propriétaire **éditeur ou administrateur** d'un job au statut `duplicate` (rien n'y tourne, et la ligne n'a pas d'autre sortie que la reprise), ou par le propriétaire **actif** (`isApproved()` : approuvé, non révoqué), quel que soit son rôle, d'un job au statut `error` (v0.24.31) — un job `owner_not_editor` n'a pas d'autre sortie ; aucun déclencheur ne suit cette suppression : le fichier `scans/`, `scan_spend/{scan_id}` (trace comptable) et la dead letter restent, et `relaunchDeadLetterFn` refuse ensuite la relance (« Job original supprimé ») ; `additional_file_urls`, quand il est présent, est une liste de **20 entrées au plus**, en création comme en mise à jour, administrateur compris (`additionalFileUrlsBounded`, v0.24.17) : le pipeline télécharge chaque page et l'envoie au modèle |
+| `processing_jobs` | admin, ou propriétaire du job — un éditeur ne lit plus les jobs d'autrui (v0.23.12) ; sa file de travail ne liste que les siens, la vue de tous les jobs est réservée à l'admin | création par un éditeur ou un admin (`isEditor()`), à son propre nom (`created_by == request.auth.uid`) : un `reader` n'importe pas, un job lançant le pipeline facturé (`jobDispatcher`) ; jamais de type `recipeUrlImport`, que seule `importRecipeFromUrlFn` crée après ses contrôles (adresse, doublon, plafond), ni `recipeRerun`, que seule `startRecipeRerunFn` crée (droit sur la recette, modèle, plafond de 5 par jour) — son propriétaire ne le remet pas en file non plus ; un `recipeUrlImport` ne se relance qu'en `error` de code `timeout` ou sans code, en incrémentant `url_retry_count` de un, deux fois au plus (`urlRelaunchAllowed`), et ne s'annule qu'en `queued` ou `processing` (`urlJobInFlight`) — annuler un job terminé le rendrait relançable ; une annulation, de tout job, laisse `url_retry_count` inchangé (`retryCountUnchanged`), pour qu'elle ne remette pas le compteur à zéro ; le propriétaire ne peut ensuite toucher qu'aux champs de relance et d'annulation, et la relance (retour en `queued`, qui relance le pipeline) exige aussi `isEditor()` — un propriétaire qui n'est pas éditeur ne peut écrire que l'annulation exacte de `cancelJob` (`status: 'error'` et `cancel_requested: true`), car `jobDispatcher` met aussi en file un job au statut absent ou vide ; « Ce n'est pas un doublon » (`isDuplicateResume`) : le propriétaire **éditeur ou administrateur** fait passer un job de `duplicate` à `queued` avec `duplicate_override: true`, en ne touchant que `status`, `duplicate_override`, `error_message`, `current_step` et `updated_at` — `created_recipe_ids` reste en place, `duplicate_override` ne se pose sur aucun autre statut, un lecteur propriétaire ne reprend pas, un import par lien non plus ; à la création, le job naît en `queued` (statut absent admis) et sans aucun des champs que seul le pipeline écrit pour les doublons (`titre_keys`, `titre_key_pages`, `titre_key_titres`, `duplicate_checked`, `duplicates`, `pending_items`, `duplicate_override`) — posés par le client sur un job jamais mis en file, ils arrêteraient les imports suivants du même livre ; une relance par le propriétaire éditeur n'écrit que `queued` ou `error`, jamais `duplicate`, et ne part pas d'un job `duplicate` (seules la reprise et l'annulation en sortent) ; suppression par un admin, par le propriétaire **éditeur ou administrateur** d'un job au statut `duplicate` (rien n'y tourne, et la ligne n'a pas d'autre sortie que la reprise), ou par le propriétaire **actif** (`isApproved()` : approuvé, non révoqué), quel que soit son rôle, d'un job au statut `error` (v0.24.31) — un job `owner_not_editor` n'a pas d'autre sortie ; aucun déclencheur ne suit cette suppression : le fichier `scans/`, `scan_spend/{scan_id}` (trace comptable) et la dead letter restent, et `relaunchDeadLetterFn` refuse ensuite la relance (« Job original supprimé ») ; `additional_file_urls`, quand il est présent, est une liste de **20 entrées au plus**, en création comme en mise à jour, administrateur compris (`additionalFileUrlsBounded`, v0.24.17) : le pipeline télécharge chaque page et l'envoie au modèle |
 | `planned_meals` | le propriétaire, même en attente ou révoqué ; et, en lecture seule, un compte nommé (`isApproved()`) dont `planning_reach/{lecteur}.uids` contient le propriétaire (`canReadPlanningOf`, une lecture de `planning_reach` par requête, avec `exists()`), **pour un repas personnel seulement** (`resource.data.group_id == null`, champ présent : un repas antérieur resté sans le champ, que le backfill `group_planning_reach` (retiré en v0.24.33) n'a pas atteint, ne se lit pas) — la requête du client filtre `uid == propriétaire` et `group_id == null`, et une requête sans ce second filtre est refusée : le partage personnel n'ouvre pas les repas des groupes du propriétaire. Cette lecture porte sur tout le document : `justification`, `choice_source`, `dismissed_recipe_ids` et `components[].justification` sont lisibles par l'audience ; le client ne les affiche pas, ce qui n'est pas une protection (décision provisoire, §3.7). **Planning de groupe** : en lecture seule aussi, un compte nommé dont `planning_reach/{lecteur}.group_ids` contient le `group_id` du repas (`canReadGroupPlanning`) et dont le `uid` est le propriétaire actuel du groupe (une lecture de `groups/{group_id}`) — la requête du client filtre `group_id == groupe` et `uid == propriétaire` ; un invité ne lit pas | création et modification par le propriétaire **éditeur ou administrateur** (`isEditor()`, v0.23.47) : un lecteur, un compte en attente ou révoqué ne planifie pas ; `uid` d'un repas figé ; `group_id` figé ; `components` est une liste de 100 entrées au plus, testée à la création et à toute mise à jour qui le modifie (v0.24.55, ticket #162 : l'éditeur en écrit 70 au plus, 10 services de 6 accompagnements ; un repas antérieur plus long reste modifiable hors composants) — les autres champs ne sont pas listés, `PlannedMeal.extra` réécrivant ceux d'une version plus récente ; un repas qui porte `group_id` exige que l'appelant soit `owner_id` de ce groupe (`ownsMealGroup`, une lecture de `groups/{group_id}`) ; suppression d'un repas par son propriétaire **éditeur ou administrateur** seul (`isEditor()`) : un lecteur ne supprime plus ses repas antérieurs |
 | `planning_config` | le propriétaire seul, même en attente ou révoqué | création, modification et suppression par le propriétaire **éditeur ou administrateur** (`isEditor()`, v0.23.47) ; `shared_group_ids`, s'il est présent, est une liste de 50 éléments au plus, `group_portions` une table de 50 entrées au plus, et `default_planning_target` une chaîne de 1 à 128 caractères (`isPlanningConfig`) — les règles ne vérifient pas le type de chaque élément, le serveur ignore ce qui n'est pas un identifiant de groupe |
 | `planning_reach` | le titulaire, ou un admin | **serveur seul** — `syncPlanningReachFor` (déclencheurs `syncGroupReach`, `syncPlanningReachOnConfig`, `syncPlanningReachOnRole`) ; un compte qui pourrait s'ajouter la portée d'un autre lirait ses repas |
@@ -3218,6 +3263,8 @@ service cloud.firestore {
 | `ai_usage` · `ai_daily_spend` | admin, ou le compte concerné | **serveur seul** — un client pouvait autrefois y inscrire des dépenses imaginaires que la réconciliation aurait présentées comme réelles |
 | `scan_spend` | admin | **serveur seul** — un client qui pourrait relever son propre plafond ne serait plus plafonné |
 | `url_import_daily` | admin, ou le compte concerné (`uid`) | **serveur seul** — un client qui pourrait remettre son compteur à zéro ne serait plus plafonné |
+| `recipe_rerun_daily` | aucune règle : refus par défaut | **serveur seul** — compteur du plafond de 5 relances d'analyse par jour (`startRecipeRerunFn`) |
+| `recipes/{id}/analyses/{runId}` | qui a lancé la relance (`requested_by`), le créateur de la recette (`recipe_created_by`), l'administrateur ; règle de groupe de collections | **serveur seul** (`recipeRerun.ts`, `recipeRerunCallable.ts`) ; testé dans `rules-tests` |
 | `web_search_daily` | admin, ou le compte concerné (`uid`) | **serveur seul** — même raison que `url_import_daily` |
 | `meal_workshop_daily` | admin, ou le compte dont l'uid ouvre l'identifiant (`docId.matches(request.auth.uid + '_.*')`), document absent compris — l'écran lit le compteur à l'ouverture, avant le premier tour du jour | **serveur seul** — même raison que `url_import_daily` ; testé dans `rules-tests` (titulaire et admin lisent, présent ou absent ; un autre compte non, ni par un préfixe voisin ; aucune écriture client, administrateur compris) |
 | `invitations` · `invitation_sends_daily` | `invitations` : admin, et le compte nommé dont l'uid est `group_owner_id` (v0.24.14, ticket #152 ; requête filtrée sur `group_owner_id`). La règle ne lit plus le groupe courant : avant, un groupe supprimé puis recréé sous le même identifiant par un autre éditeur lui ouvrait les invitations restées en base. Une invitation sans `group_owner_id` n'est lisible que par un administrateur ; `invitation_sends_daily` : admin | **serveur seul** (`allow write: if false`) — `manageInvitationFn`, `applyEmailInvitation` et `applyRevokedInvitation`. Une invitation décide du rôle d'un compte à sa première connexion : un client qui pourrait en écrire une s'inviterait lui-même, sous une autre adresse, avec le rôle de son choix. Testé dans `rules-tests` (admin lit ; propriétaire non admin lit les invitations de son groupe seulement, par une requête filtrée sur `group_owner_id`, pas la collection entière ni une requête filtrée sur le seul `group_id` ; groupe recréé sous le même identifiant : rien de lisible ; invitation sans `group_owner_id` : admin seul ; membre non propriétaire, reader, pending, révoqué et anonyme refusés ; aucune écriture client) |
@@ -5237,6 +5284,31 @@ lien » d'Explorer, de `/scan` et de la saisie manuelle ; le bandeau d'Explorer 
 Google (§6, « L'écran Explorer : filtre local, IA sur demande ») ; « Partager vers Kass'Dalle » sur Android (§12,
 `SharedLinkImportHost`). Les deux derniers posent `initialUrl`.
 
+**Relance de l'analyse depuis le scan original** (v0.25.1, ticket #243). `startRecipeRerunFn`
+(`callable/recipeRerunCallable.ts`, `requireEditor`, 60 s) vérifie, avant tout appel de modèle : le droit sur la
+recette (`assertCanModifyRecipe` : créateur ou administrateur), l'éligibilité (`rerunDenial` : un
+`source_file_url` sous `scans/{created_by}/` et une origine `scan`, déduite pour les documents d'avant le champ),
+l'existence du scan dans Storage (sinon `scan_missing`, rien n'est facturé), le modèle (`readRerunModel` : `null`
+ou un identifiant de `ANTHROPIC_MODEL_CHOICES`, sinon `invalid-argument`), l'absence d'une relance en cours sur
+la recette (`already_running`) et le plafond de 5 relances par jour et par compte (`recipe_rerun_daily`,
+transaction : `quota_exceeded`). Elle crée alors le job `recipeRerun` et `recipes/{id}/analyses/{runId}`.
+`processRerunJob` (`recipeProcessor.ts`) rejoue lecture (`rerun_transcription_page`), traduction
+(`recipe_translation`), balisage (`rerun_recipe_tagging`) et fidélité via `runRerunAnalysis`
+(`pipeline/recipeRerun.ts`), dont la seule écriture est `analyses/{runId}` : **aucune écriture dans
+`recipes/{id}` avant « Remplacer »** (testé avec des dépendances simulées, `tests/recipeRerun.test.ts`). Pas de
+détection de doublons, d'illustrations ni de rangement dans un livre. Un échec ne se réessaie pas : la ligne passe
+en « Échec ». `applyRecipeRerunFn` tranche (`decision: replace | keep`, `candidateIndex` seulement si le serveur
+n'a pas désigné la recette de la page). Le choix du modèle à l'appel est `ModelCallContext.modelOverride`,
+appliqué par `applyModelOverride` (`ai/router.ts`) aux seuls postes `MODEL_OVERRIDE_FEATURES`
+(`rerun_transcription_page`, `rerun_recipe_tagging`) : il force Claude et le modèle demandé pour cet appel, sans
+toucher à `app_config/ai_routing_policy` ; pour tout autre poste, l'option est ignorée. Les deux postes sont
+inscrits aux trois endroits (groupe « Relance d'une analyse », effort `high` pour la transcription, `low` pour
+le balisage). La boîte du client (`recipe_rerun_dialog.dart`) estime le coût d'après la grille
+`app_config/ai_pricing` (`kRerunInputTokensPerPage` et `kRerunOutputTokensPerPage` sont des volumes estimés) et
+affiche « Coût estimé : inconnu » sans grille lisible ; « Réglage du poste » n'a pas de modèle connu du client,
+elle affiche « selon le réglage du poste ». La liste de modèles proposée (`kRerunModelChoices`) reprend celle du
+serveur, qui reste seul juge.
+
 **Entrée : `importRecipeFromUrlFn`** (`callable/urlImportCallable.ts`, `requireEditor`, 30 s).
 Dans l'ordre, avant toute dépense :
 
@@ -6705,6 +6777,8 @@ Rien n'est tronqué : un texte coupé ferait travailler le modèle sur une recet
 |---|---|---|
 | `extractRecipeFromTextFn` | `text_extraction` | `text` → 200 000 car., requis |
 | `importRecipeFromUrlFn` | — (aucun appel de modèle) | `url` → 2 048 car., requis, lu par `parseImportUrl` (forme et hôte, §6) ; le texte de la page transmis au modèle est borné à 60 000 car. par `extractMainText` |
+| `startRecipeRerunFn` | `rerun_transcription_page`, `rerun_recipe_tagging` (dans le job) | `recipeId` → texte sans `/`, requis ; `model` → `null` ou identifiant de la liste fermée |
+| `applyRecipeRerunFn` | — (aucun appel de modèle) | `recipeId`, `runId` → texte sans `/`, requis ; `decision` → `replace` ou `keep` ; `candidateIndex` → entier, seulement sans choix du serveur |
 | `polishCooklangFn` | `polish_cooklang` | `cooklang` → 100 000 car., requis |
 | `polishMarkdownFn` | `polish_markdown` | `markdown` → 100 000 car., requis ; `instruction` → 5 000 car. |
 | `refineRecipeFn` | `refine` | `instruction` → 5 000 car., requis ; `currentCooklang` → 100 000 car., requis ; `currentTitre` → 5 000 car. ; `currentIngredients` → 500 éléments de 20 000 car. ; `currentTags` → 100 000 car. JSON ; `currentPortions` → nombre de 0 à 1 000 |
@@ -8583,6 +8657,7 @@ lui est montrée. `quarantine/{uid}/` (`storage.rules`) et `scanAndPromoteUpload
 | `/scan` | `ScanScreen` | `editor` |
 | `/drafts` | `WorkQueueScreen` | `reader` |
 | `/drafts/:recipeId` | `DraftReviewScreen` | `reader` |
+| `/drafts/analyses/:recipeId/:runId` | `AnalysisCompareScreen` — comparaison d'une relance d'analyse : l'actuelle et la nouvelle, côte à côte à partir de 900 px, deux onglets sinon ; « Remplacer » (après confirmation) et « Garder l'actuelle » | `editor` (lancement) — l'écran lit `recipes/{id}/analyses/{runId}` et les règles n'ouvrent la lecture qu'au demandeur, au créateur de la recette et à l'administrateur |
 | `/processing` | — | **redirige vers `/drafts`** : l'écran d'avancement a été fondu dans la file de travail |
 | `/search` | `SearchScreen` | `reader` — liste, filtres locaux, « Chercher sur le web » (ouvrir une page) et « Voir sur Google » ; « Chercher avec l'IA », « Imaginer 3 recettes », « Composer un repas avec l'IA », « Importer depuis un lien », « Importer » d'une page web, et le bandeau d'import au retour du navigateur : `editor` |
 | `/search/meal-workshop` | `MealWorkshopScreen` — « Atelier repas », poussé au-dessus d'Explorer par « Composer un repas avec l'IA » (`mealWorkshopLocation`) | `editor` — gardée par `EditorOnlyGate` (`mealWorkshopRouteBuilder`) : un `reader` arrivé par un lien voit « Composition réservée aux éditeurs » et « Retour à Explorer » ; le serveur refuse de toute façon ses appels (`requireEditor`). Paramètre `?q=` (`kMealWorkshopQueryParam`) : le texte du champ d'Explorer, posé dans le champ de l'atelier sans être envoyé ; absent quand le champ est vide. Le périmètre (les filtres d'Explorer, sans le texte) est relu à l'ouverture par `mealWorkshopContextProvider`, jamais passé en `extra` : la route reste atteignable par un lien, et une page web rafraîchie rouvre l'atelier. Masquée en mode choix de l'Explorer |

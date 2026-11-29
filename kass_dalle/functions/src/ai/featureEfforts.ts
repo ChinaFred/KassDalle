@@ -37,6 +37,7 @@ export const CODE_EFFORTS: Readonly<Record<string, AnthropicEffort>> = {
   // modèle recollait « en poudre » au mauvais ingrédient et résumait une
   // énumération d'épices en « les épices ».
   transcription_page: "high",
+  rerun_transcription_page: "high",
   text_extraction: "high",
   url_import_fallback: "high",
   recipe_translation: "medium",

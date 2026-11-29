@@ -18,13 +18,38 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ---
 
-## 2026-11-28
+## 2026-11-29
 
-### v0.25.1 — fonctionnel
+### v0.25.2 — fonctionnel
 
 Dans la feuille « Dans quels livres ? » de la planification (`/planning/batch`), un livre dont le titre
 n'est pas lisible s'affichait sous son identifiant. Il s'affiche maintenant « Livre partagé ». La feuille
 attend aussi, six secondes au plus, que la liste des livres soit chargée avant de s'ouvrir. Ticket #248.
+
+## 2026-11-28
+
+### v0.25.1 — fonctionnel
+
+Sur la fiche d'une recette importée d'un scan, « Relancer l'analyse IA » relit le scan original, au
+modèle choisi (« Réglage du poste », Opus 5, Sonnet 5 ou Haiku 4.5), après une boîte qui annonce les pages
+lues et le coût estimé. La recette ne change pas : le résultat s'ouvre dans une section « Nouvelles
+analyses » de « Brouillons & Traitements », séparée des brouillons, avec une comparaison avant/après.
+« Remplacer par la nouvelle analyse » (après confirmation) réécrit le texte, les ingrédients, les temps
+et les parts ; « Garder l'actuelle » supprime la copie. Limites : 5 relances par jour et par compte, une
+par recette à la fois. Réservé à l'éditeur et à l'administrateur sur les recettes qu'ils peuvent modifier.
+Pas de mode hors ligne dédié : sans réseau, l'appel échoue et affiche l'erreur habituelle.
+
+### v0.25.1 — technique
+
+Ticket #243. Job `recipeRerun`, créé par `startRecipeRerunFn` seule (règles : création refusée au client,
+relance par le propriétaire refusée). `processRerunJob` écrit `recipes/{id}/analyses/{runId}` et jamais la
+recette ; `applyRecipeRerunFn` applique ou supprime. Option `ModelCallContext.modelOverride` de
+`callModel`, limitée à `MODEL_OVERRIDE_FEATURES`. Deux postes d'IA, `rerun_transcription_page` et
+`rerun_recipe_tagging` (groupe « Relance d'une analyse »), inscrits aux trois endroits. Compteur
+`recipe_rerun_daily`, règle de groupe de collections `analyses` et `fieldOverrides` de
+`firestore.indexes.json` pour la liste du demandeur. Nouveau type `ProcessingJobType.recipeRerun`, filtré de
+la file de travail. La liste ajoutée n'est pas normalisée contre les référentiels : le déclencheur
+d'écriture enrichit ce qu'il peut. Aucun paquet changé.
 
 ### v0.25.0 — fonctionnel
 

@@ -79,6 +79,15 @@ List<ProcessingStep> trailFor(
         const ProcessingStep('design', Icons.photo_outlined, 'Photo'),
       ];
 
+    case ProcessingJobType.recipeRerun:
+      // Hors de la file de travail ; le fil reste défini pour un affichage direct.
+      return [
+        envoi,
+        lecture,
+        if (translated) traduction,
+        const ProcessingStep('tagging', Icons.sell_outlined, 'Balisage'),
+      ];
+
     case ProcessingJobType.recipeScan:
     case ProcessingJobType.bookDocumentScan:
       // `recipeProcessor.ts` traduit AVANT l'analyse.

@@ -90,6 +90,12 @@ import {
 } from "./jobPages";
 import { MAX_BOOK_UPLOAD_SIZE_BYTES } from "../utils/uploadSecurity";
 import { parseBookWindow, runBookImport } from "./bookImport";
+import {
+  RERUN_JOB_TYPE,
+  RerunNothingFound,
+  SUBCOLL_ANALYSES,
+  runRerunAnalysis,
+} from "./recipeRerun";
 import { parseCheckpoint, serializeCheckpoint } from "./transcriptionCheckpoint";
 import {
   duplicateJobEntry,
@@ -380,7 +386,14 @@ async function processJob(req: Request<ProcessorPayload>): Promise<void> {
     // Le fichier source vient du client : seul le dossier promu du
     // propriétaire du job est lisible. Vérifié avant tout téléchargement et
     // tout appel de modèle — un refus part en dead letter sans retry.
-    const sourceOwner = (job.created_by as string | undefined) ?? userId;
+    // Une relance d'analyse lit le scan de la recette, écrit sur le job par la
+    // callable : l'administrateur qui relance la recette d'un autre membre n'est
+    // pas le propriétaire du fichier. Le chemin reste borné au dossier `scans/`
+    // de ce propriétaire.
+    const sourceOwner =
+      jobType === RERUN_JOB_TYPE && typeof job.source_owner === "string" && job.source_owner
+        ? job.source_owner
+        : ((job.created_by as string | undefined) ?? userId);
     const primaryPath = resolveJobSourcePath(fileUrl, sourceOwner);
     const additionalPaths = additionalFileUrls.map((u) => resolveJobSourcePath(u, sourceOwner));
 
@@ -407,6 +420,21 @@ async function processJob(req: Request<ProcessorPayload>): Promise<void> {
     });
 
     // ── Branchement selon le type de job ──────────────────────────────────
+
+    if (jobType === RERUN_JOB_TYPE) {
+      await processRerunJob({
+        job,
+        jobRef,
+        jobId,
+        userId,
+        ctx,
+        primaryBytes,
+        additionalBytes,
+        mimeType,
+        start,
+      });
+      return;
+    }
 
     if (jobType === "bookCoverScan") {
       // ── Pipeline couverture de livre ────────────────────────────────────
@@ -1128,6 +1156,153 @@ async function processJob(req: Request<ProcessorPayload>): Promise<void> {
 
     // Sinon on rethrow pour que Cloud Tasks retry.
     throw new HttpsError("internal", message);
+  }
+}
+
+/**
+ * Relance de l'analyse d'une recette : lecture, traduction, balisage et
+ * fidélité du scan original, écrits dans `recipes/{id}/analyses/{runId}`.
+ *
+ * Un échec ne se réessaie pas : chaque tentative refait les appels de modèle,
+ * déjà facturés. La ligne passe en « Échec » et l'utilisateur relance depuis la
+ * fiche. Le coût des appels faits reste compté sous les deux postes de relance.
+ */
+async function processRerunJob(args: {
+  job: Record<string, unknown>;
+  jobRef: FirebaseFirestore.DocumentReference;
+  jobId: string;
+  userId: string;
+  ctx: { jobId: string; userId: string; correlationId: string; scanId?: string };
+  primaryBytes: Buffer;
+  additionalBytes: Buffer[];
+  mimeType: string;
+  start: number;
+}): Promise<void> {
+  const { job, jobRef, ctx, primaryBytes, additionalBytes, mimeType, start } = args;
+  const db = getFirestore();
+  const recipeId = typeof job.recipe_id === "string" ? job.recipe_id : "";
+  const analysisId = typeof job.analysis_id === "string" ? job.analysis_id : "";
+  const model = typeof job.model === "string" && job.model ? job.model : undefined;
+  const analysisRef = db
+    .collection(COLL_RECIPES)
+    .doc(recipeId)
+    .collection(SUBCOLL_ANALYSES)
+    .doc(analysisId);
+
+  const fail = async (message: string, detail: string) => {
+    await analysisRef
+      .update({ status: "error", error_message: message, updated_at: Timestamp.now() })
+      .catch((err: unknown) =>
+        logError({
+          message: "Relance : état « Échec » non écrit sur l'analyse",
+          errorDescription: err instanceof Error ? err.message : String(err),
+          moduleType: "IMPORT",
+          ...ctx,
+        }),
+      );
+    await jobRef.update({
+      status: "error",
+      error_message: message,
+      current_step: null,
+      updated_at: Timestamp.now(),
+      execution_time_ms: Date.now() - start,
+    });
+    logError({
+      message: "Échec de la relance d'analyse",
+      errorDescription: detail,
+      moduleType: "IMPORT",
+      executionTimeMs: Date.now() - start,
+      ...ctx,
+      extra: { recipeId, analysisId },
+    });
+  };
+
+  if (!recipeId || !analysisId) {
+    await fail("Relance invalide.", "recipe_id ou analysis_id absent du job");
+    return;
+  }
+  const recipeSnap = await db.collection(COLL_RECIPES).doc(recipeId).get();
+  if (!recipeSnap.exists) {
+    // La recette a disparu : sa copie attachée n'a plus de porteur.
+    await analysisRef.delete();
+    await jobRef.update({
+      status: "error",
+      error_message: "La recette n'existe plus.",
+      current_step: null,
+      updated_at: Timestamp.now(),
+    });
+    return;
+  }
+  const recipeTitle = (recipeSnap.get("titre") as string | undefined) ?? "";
+
+  try {
+    const modelCtx = { ...ctx, moduleType: "IMPORT" as const, modelOverride: model };
+    await jobRef.update({ current_step: "gemini_call", updated_at: Timestamp.now() });
+    await runRerunAnalysis({
+      recipeTitle,
+      pages: 1 + additionalBytes.length,
+      deps: {
+        transcribe: () =>
+          transcribePage(
+            primaryBytes,
+            mimeType,
+            { ...modelCtx, feature: "rerun_transcription_page" },
+            additionalBytes.map((b) => ({ bytes: b, mimeType })),
+            undefined,
+            "rerun_transcription_page",
+          ),
+        needsTranslation,
+        translate: async (r) => {
+          await jobRef.update({ current_step: "translate", updated_at: Timestamp.now() });
+          return translateRecipe(r, {
+            ...ctx,
+            feature: "recipe_translation",
+            moduleType: "IMPORT",
+          });
+        },
+        tag: async (r) => {
+          await jobRef.update({ current_step: "tagging", updated_at: Timestamp.now() });
+          return tagAndNormalize(
+            r,
+            { ...modelCtx, feature: "rerun_recipe_tagging" },
+            "rerun_recipe_tagging",
+          );
+        },
+        checkFidelity,
+        verbatim: verbatimCooklang,
+        writeAnalysis: async (result) => {
+          await analysisRef.update({
+            status: result.status,
+            candidates: result.candidates,
+            chosen_index: result.chosen_index,
+            pages: result.pages,
+            error_message: null,
+            updated_at: Timestamp.now(),
+          });
+        },
+      },
+    });
+    await jobRef.update({
+      status: "done",
+      current_step: "done",
+      updated_at: Timestamp.now(),
+      execution_time_ms: Date.now() - start,
+    });
+    logInfo({
+      message: "Relance d'analyse terminée",
+      moduleType: "IMPORT",
+      executionTimeMs: Date.now() - start,
+      ...ctx,
+      extra: { recipeId, analysisId, model: model ?? "poste" },
+    });
+  } catch (err) {
+    if (err instanceof RerunNothingFound) {
+      await fail(err.message, err.message);
+    } else if (err instanceof BudgetExceededError) {
+      await fail(jobErrorMessage("budget_exceeded", err.message), technicalErrorText(err));
+    } else {
+      await fail("L'analyse a échoué. Relancez-la dans quelques minutes.", technicalErrorText(err));
+    }
   }
 }
 

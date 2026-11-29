@@ -297,6 +297,8 @@ export async function transcribePage(
   ctx: ModelCallContext,
   additionalPages: ExtraPage[] = [],
   bookWindow?: BookWindowInfo,
+  /** Poste imputé : `rerun_transcription_page` pour la relance d'une analyse. */
+  feature = "transcription_page",
 ): Promise<PageTranscription> {
   // `TRANSCRIPTION_PROMPT` passe en PREMIER, marqué `cache: true` : c'est le
   // seul fragment identique d'un appel à l'autre, sur toutes les pages de
@@ -317,7 +319,7 @@ export async function transcribePage(
     parts,
     ctx: {
       ...ctx,
-      feature: "transcription_page",
+      feature,
       timeoutMs: 5 * 60 * 1000,
       // Lire une page de livre demande du soin, pas de la vitesse. Le réglage
       // par défaut — `low` — venait de la chaîne nutrition, où deviner des
@@ -326,14 +328,14 @@ export async function transcribePage(
       // énumération de grains de poivre et de graines de coriandre résumée en
       // « les épices ». Des phrases élégantes, et fausses. L'effort vit dans
       // `ai/featureEfforts.ts`, que l'écran Admin › Moteur d'IA lit aussi.
-      effort: codeEffortFor("transcription_page"),
+      effort: codeEffortFor(feature),
     },
     maxTokens: TRANSCRIPTION_MAX_TOKENS,
   });
 
   return lireTranscription(result, {
     ctx,
-    feature: "transcription_page",
+    feature,
     message: "Page recopiée par le modèle, avant tout balisage",
     extra: { pages: 1 + additionalPages.length, mimeType, tranche: bookWindow?.kind ?? null },
     echec: "La transcription de la page n'a pas pu être lue.",

@@ -12,6 +12,7 @@ import '../../features/books/presentation/book_validation_screen.dart';
 import '../../features/recipes/presentation/list/recipe_list_screen.dart';
 import '../../features/recipes/presentation/detail/recipe_detail_screen.dart';
 import '../../features/recipes/presentation/scan/scan_screen.dart';
+import '../../features/recipes/presentation/drafts/analysis_compare_screen.dart';
 import '../../features/recipes/presentation/drafts/draft_review_screen.dart';
 import '../../features/recipes/presentation/drafts/work_queue_screen.dart';
 import '../../features/admin/presentation/admin_hub_screen.dart';
@@ -81,6 +82,7 @@ class AppRoutes {
   static const scan = '/scan';
   static const drafts = '/drafts';
   static const draftReview = '/drafts/:recipeId';
+  static const analysisCompare = '/drafts/analyses/:recipeId/:runId';
   static const processing = '/processing';
   static const admin = '/admin';
   static const adminUsers = '/admin/users';
@@ -502,6 +504,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: AppRoutes.drafts,
             builder: (context, state) => const WorkQueueScreen(),
             routes: [
+              // Comparaison d'une relance d'analyse (ticket #243). Déclarée
+              // avant `:recipeId` : trois segments, elle n'entre pas en conflit.
+              GoRoute(
+                path: 'analyses/:recipeId/:runId',
+                builder: (context, state) => AnalysisCompareScreen(
+                  recipeId: state.pathParameters['recipeId']!,
+                  runId: state.pathParameters['runId']!,
+                ),
+              ),
               GoRoute(
                 path: ':recipeId',
                 builder: (context, state) => DraftReviewScreen(
