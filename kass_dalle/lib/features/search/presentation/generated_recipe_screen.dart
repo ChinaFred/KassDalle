@@ -686,6 +686,7 @@ class _GeneratedRecipeScreenState extends ConsumerState<GeneratedRecipeScreen>
                   ctrl: cooklangCtrl,
                   enabled: !_saving && !_refining,
                   showHelp: true,
+                  startInPreview: true,
                   previewWidget: CooklangPreview(
                     ctrl: cooklangCtrl,
                     overrideIngredients: formIngredients,
@@ -727,6 +728,7 @@ class _GeneratedRecipeScreenState extends ConsumerState<GeneratedRecipeScreen>
                   ctrl: cooklangCtrl,
                   enabled: !_saving && !_refining,
                   showHelp: true,
+                  startInPreview: true,
                   previewWidget: CooklangPreview(
                     ctrl: cooklangCtrl,
                     overrideIngredients: formIngredients,

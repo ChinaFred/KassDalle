@@ -20,6 +20,12 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ## 2026-11-29
 
+### v0.25.3 — fonctionnel
+
+Dans Explorer (`/search`), l'onglet « CookLang » d'une recette générée par l'IA s'ouvrait sur le texte
+CookLang brut. Il s'ouvre maintenant sur l'aperçu mis en forme, comme la revue d'un brouillon d'import.
+Le bouton de bascule reste disponible pour modifier le texte. Ticket #257.
+
 ### v0.25.2 — fonctionnel
 
 Dans la feuille « Dans quels livres ? » de la planification (`/planning/batch`), un livre dont le titre
