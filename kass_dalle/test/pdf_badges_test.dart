@@ -86,4 +86,26 @@ void main() {
     expect(badge.text, startsWith(' '));
     expect(badge.text, endsWith(' '));
   });
+
+  test('les quantités des badges suivent le facteur de parts', () {
+    final rich =
+        cooklangRichText(
+              'Ajouter le @sel{200%g} et les @oeuf{2%pièces}.',
+              regular: regular,
+              bold: bold,
+              fontSize: 10,
+              scaleFactor: 2.0,
+            )
+            as pw.RichText;
+    final badges = ((rich.text as pw.TextSpan).children ?? const [])
+        .whereType<pw.TextSpan>()
+        .where(isBadge)
+        .map((s) => (s.text ?? '').trim())
+        .toList();
+    expect(badges, ['400 g de sel', '4 oeufs']);
+  });
+
+  test('sans facteur, les quantités des badges restent celles du livre', () {
+    expect(badgesOf('Ajouter le @sel{200%g}.'), ['200 g de sel']);
+  });
 }

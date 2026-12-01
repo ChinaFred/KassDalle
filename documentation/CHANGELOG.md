@@ -18,6 +18,16 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ---
 
+## 2026-12-01
+
+### v0.25.5 — fonctionnel
+
+L'export PDF d'une recette tient maintenant compte du nombre de parts choisi à l'écran. Les quantités
+citées dans les étapes et les notes (`@ingrédient{…}`) étaient imprimées avec les parts du livre alors
+que la liste des ingrédients était déjà adaptée. La ligne « Portions » affiche aussi les parts choisies
+quand le CookLang porte une métadonnée `portions` ou `servings`. Rien n'est écrit dans la recette
+(forme « dérivée »). Ticket #260.
+
 ## 2026-11-29
 
 ### v0.25.4 — fonctionnel
