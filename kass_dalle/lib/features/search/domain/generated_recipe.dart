@@ -13,10 +13,12 @@ Recipe recipeFromGeneratedRaw(
   final ingredients = (raw['ingredients'] as List? ?? const [])
       .map((entry) {
         final map = Map<String, dynamic>.from(entry as Map);
+        final note = (map['note'] as String?)?.trim();
         return RecipeIngredient(
           name: map['name'] as String? ?? '',
           qty: map['qty'] as String? ?? '',
           unit: map['unit'] as String? ?? '',
+          note: (note == null || note.isEmpty) ? null : note,
         );
       })
       .toList(growable: false);

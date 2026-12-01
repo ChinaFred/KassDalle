@@ -20,6 +20,23 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ## 2026-11-29
 
+### v0.25.5 — fonctionnel
+
+Une recette générée par l'IA ou retouchée par « Améliorer avec l'IA » nomme ses ingrédients par
+l'aliment seul : « oignons » avec la note « hachés », et non « haché d'oignons ». La préparation
+s'écrit après l'ingrédient dans les étapes et apparaît dans sa note. « Porc haché » et « bœuf
+haché » gardent leur nom. Le nom faussé rangeait la ligne à part dans la nutrition et la liste de
+courses (ticket #253). Les recettes existantes ne changent pas : elles se corrigent dans
+l'éditeur.
+
+### v0.25.5 — technique
+
+`COOKLANG_RULES` reprend la règle de nommage du prompt d'import (aliment sans préparation,
+préparation en texte après le balisage et en `note`, couleur et variété dans le nom). Les gabarits
+de `generateRecipe` et `refineRecipe` montrent un exemple avec `note`. Côté client,
+`recipeFromGeneratedRaw`, `generated_recipe_screen.dart` et `DraftReviewService` lisent `note`.
+Un test de `extractionChain.test.ts` vérifie la présence de la règle.
+
 ### v0.25.4 — fonctionnel
 
 Dans Explorer (`/search`), l'onglet « CookLang » d'une recette générée par l'IA s'ouvrait sur le texte

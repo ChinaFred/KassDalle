@@ -128,13 +128,15 @@ Retourne la recette MODIFIÉE en DEUX sections exactement dans ce format (rien d
   "justification": "1 a 2 phrases expliquant ce que tu as changé et pourquoi ces changements améliorent la recette",
   "langue": "fr",
   "ingredients_index": ["ingredient1", "ingredient2"],
-  "ingredients": [{"name": "ingredient", "qty": "200", "unit": "g"}],
+  "ingredients": [{"name": "oignons", "qty": "2", "unit": "", "note": "hachés"}],
   "tags": {"themes": [], "cuisines": [], "occasions": [], "dish_types": [], "difficulty": "facile", "prep_time": 20, "cook_time": 40, "rest_time": null},
   "portions": 4
 }
 ===COOKLANG===
 Contenu CookLang modifié
 ===END===
+
+"note" d'un ingrédient : sa préparation (« hachés », « en dés »), ou "" s'il n'en a pas.
 
 ${COOKLANG_RULES}`;
 
@@ -209,7 +211,7 @@ Retourne la réponse en DEUX sections exactement dans ce format (rien d'autre) :
   "titre": "Nom de la recette",
   "langue": "fr",
   "ingredients_index": ["ingredient1", "ingredient2"],
-  "ingredients": [{"name": "ingredient", "qty": "200", "unit": "g"}],
+  "ingredients": [{"name": "oignons", "qty": "2", "unit": "", "note": "hachés"}],
   "justification": "2 phrases max expliquant pourquoi cette variante est pertinente et en quoi elle se distingue",
   "variant_label": "${variantLabel}",
   "tags": {"themes": [], "cuisines": [], "occasions": [], "dish_types": [], "difficulty": "facile", "prep_time": 20, "cook_time": 40, "rest_time": null},
@@ -218,6 +220,8 @@ Retourne la réponse en DEUX sections exactement dans ce format (rien d'autre) :
 ===COOKLANG===
 Contenu CookLang complet
 ===END===
+
+"note" d'un ingrédient : sa préparation (« hachés », « en dés »), ou "" s'il n'en a pas.
 
 ${COOKLANG_RULES}`;
 

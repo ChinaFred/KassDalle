@@ -5047,6 +5047,18 @@ ramequin vaudois) ; seuls les noms composés « moule à … » de la liste
 sont des ustensiles. Un ustensile hors liste écrit en `@` reste un ingrédient : l'ajouter se fait
 dans les deux fichiers et dans la fixture.
 
+**Le nom d'un ingrédient généré est l'aliment seul** (v0.25.3, ticket #253). `COOKLANG_RULES`
+(`gemini/prompts.ts`, prompts de `generateRecipe` et `refineRecipe`) reprend la règle de nommage de
+l'import : le nom de l'`@ingrédient` est l'aliment, sans quantité ni préparation ; la préparation
+s'écrit en texte après le balisage (`@oignons{2} hachés`) et va dans `note` de la liste
+`ingredients` ; la couleur, la variété et l'espèce restent dans le nom ; « porc haché » et « bœuf
+haché » gardent « haché ». Les deux gabarits `===METADATA===` montrent un exemple avec `note`.
+Avant, le format `{name, qty, unit}` n'avait pas de champ pour la préparation, et le modèle
+écrivait « haché d'oignons » dans le nom. Côté client, `recipeFromGeneratedRaw`, l'écran de la
+recette générée et `DraftReviewService` (« Améliorer avec l'IA ») lisent désormais `note` ; ils
+ne gardaient que le nom, la quantité et l'unité. La règle dépend du respect du prompt : aucun
+contrôle déterministe ne la vérifie après le modèle. Les recettes existantes ne sont pas reprises.
+
 `gemini/extractor.ts` ne porte plus que l'entrée « texte collé ». Les trois anciens appels
 qui vivaient là — classification, extraction depuis une image, extraction d'un document — ont
 été remplacés par la passe 1. Leurs trois postes de coût **restent au catalogue comptable**,
