@@ -439,6 +439,32 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ── Historique des idées de l'IA (`users/{uid}/explore_history/{id}`) ──
+      //
+      // Un document par requête : les trois idées rendues par le serveur, pour
+      // les rouvrir sans nouvel appel d'IA. Personnel : ni un autre membre ni un
+      // administrateur ne le lit. Réservé à l'éditeur et à l'administrateur,
+      // seuls à pouvoir demander des idées. Le client garde 3 jours et 10
+      // entrées ; les règles bornent la forme et la taille des champs.
+      match /explore_history/{entryId} {
+        function isExploreHistoryEntry(data) {
+          return data.keys().hasOnly(['query', 'ideas', 'saved', 'created_at'])
+            && data.query is string
+            && data.query.size() > 0
+            && data.query.size() <= 200
+            && data.ideas is list
+            && data.ideas.size() >= 1
+            && data.ideas.size() <= 3
+            && data.saved is map
+            && data.saved.size() <= 3
+            && data.created_at is timestamp;
+        }
+
+        allow read, delete: if isOwner(uid) && isEditor();
+        allow create, update: if isOwner(uid) && isEditor()
+          && isExploreHistoryEntry(request.resource.data);
+      }
+
       // ── Panier de courses personnel (`users/{uid}/shopping/current`) ──────
       //
       // Un seul document par compte, le même sur tous ses appareils. Il ne se

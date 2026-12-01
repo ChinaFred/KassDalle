@@ -2226,7 +2226,8 @@ classDiagram
       <figcaption>
         <b><code>ExplorePreferences</code> est une préférence de lecteur</b>, stockée sous
         <code>users/{uid}/preferences/explore_filters</code> (sources, filtres, tri ; pas le
-        texte). <code>RecipeFilter</code> est partagé avec le sélecteur du planning
+        texte). <code>ExploreHistoryEntry</code> (requête, trois idées, brouillons enregistrés,
+        3 jours, 10 entrées) vit sous <code>users/{uid}/explore_history/{id}</code>. <code>RecipeFilter</code> est partagé avec le sélecteur du planning
         (<code>features/recipes/domain/recipe_filter.dart</code>) ; une recette sans donnée pour
         un filtre actif est écartée et comptée dans <code>missingData</code>. Les calories par
         portion et le temps total se calculent à l'affichage : rien n'est écrit dans la recette.
