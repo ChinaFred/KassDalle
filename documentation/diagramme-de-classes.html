@@ -2690,6 +2690,24 @@ classDiagram
     +save(uid, prefs) Future
   }
 
+  class ExploreHistoryEntry {
+    +String id
+    +String query
+    +DateTime createdAt
+    +List~GeneratedRecipeSuggestion~ ideas
+    +Map~int,String~ savedDraftIds
+    +isExpiredAt(now) bool
+  }
+
+  class ExploreHistoryRepository {
+    +load(uid) Future~List~ExploreHistoryEntry~~
+    +record(uid, entry) Future
+    +markSaved(uid, entryId, ideaIndex, draftId) Future
+    +removeAll(uid, ids) Future
+  }
+
+  ExploreHistoryRepository ..> ExploreHistoryEntry
+
   class OriginalTextRepository {
     -FirebaseFirestore _firestore
     -ErrorReportService _errorReportService
