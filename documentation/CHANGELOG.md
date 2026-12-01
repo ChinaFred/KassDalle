@@ -20,6 +20,22 @@ la v0.23.2 ont été écrites après coup, depuis l'historique git.
 
 ## 2026-12-01
 
+### v0.25.6 — fonctionnel
+
+Explorer garde un historique des idées de « Imaginer 3 recettes ». Chaque lot de trois idées entre dans
+« Recherches récentes », sous le champ de recherche, repliée par défaut. Un appui sur une entrée rouvre
+les trois idées sans appel d'IA et sans coût ; une idée déjà enregistrée ouvre son brouillon. Une entrée
+se garde 3 jours, dix au plus. « Effacer l'historique » supprime tout. Jusqu'ici, quitter l'écran,
+recharger la page ou lancer une autre recherche perdait les idées non enregistrées. Ticket #262.
+
+### v0.25.6 — technique
+
+Nouvelle collection personnelle `users/{uid}/explore_history/{id}` : lecture et écriture par le titulaire
+éditeur ou administrateur, forme bornée par `isExploreHistoryEntry`, test dans
+`rules-tests/test/exploreHistory.test.mjs`. `ExploreHistoryRepository` lit, écrit et purge ; les entrées
+périmées sont supprimées à la lecture. Aucune Cloud Function, aucun poste d'IA, aucune logique dupliquée.
+Aucune dépendance changée.
+
 ### v0.25.5 — fonctionnel
 
 L'export PDF d'une recette tient maintenant compte du nombre de parts choisi à l'écran. Les quantités

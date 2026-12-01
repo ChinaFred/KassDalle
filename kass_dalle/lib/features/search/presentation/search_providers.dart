@@ -12,7 +12,9 @@ import '../../groups/presentation/group_providers.dart';
 import '../../recipes/domain/recipe.dart';
 import '../../recipes/domain/recipe_filter.dart';
 import '../../recipes/presentation/recipe_providers.dart';
+import '../data/explore_history_repository.dart';
 import '../data/explore_preferences_repository.dart';
+import '../domain/explore_history.dart';
 import '../domain/generated_recipe.dart';
 import '../domain/search_models.dart';
 import '../domain/web_search.dart';
@@ -70,6 +72,103 @@ class ExplorePickPreferencesNotifier extends ExplorePreferencesNotifier {
 final explorePickPreferencesProvider =
     AsyncNotifierProvider<ExplorePreferencesNotifier, ExplorePreferences>(
       ExplorePickPreferencesNotifier.new,
+    );
+
+// ── Historique des idées de l'IA ─────────────────────────────────────────────
+
+final exploreHistoryRepositoryProvider = Provider<ExploreHistoryRepository>(
+  (ref) => ExploreHistoryRepository(),
+);
+
+/// Les lots d'idées des trois derniers jours, pour les rouvrir sans appel
+/// d'IA. Personnel : lu et écrit sous `users/{uid}/explore_history`.
+/// Réservé à l'éditeur et à l'administrateur, comme les idées elles-mêmes.
+class ExploreHistoryNotifier extends AsyncNotifier<List<ExploreHistoryEntry>> {
+  @override
+  Future<List<ExploreHistoryEntry>> build() async {
+    final uid = ref.watch(appUserProvider.select((u) => u.value?.uid));
+    if (uid == null || !ref.watch(canEditProvider)) return const [];
+    return ref.read(exploreHistoryRepositoryProvider).load(uid);
+  }
+
+  /// Écrit le lot rendu par le serveur ; même requête : l'entrée est
+  /// remplacée. L'échec est rapporté par le dépôt et ne bloque rien.
+  Future<void> record(
+    String query,
+    List<GeneratedRecipeSuggestion> ideas,
+  ) async {
+    final uid = ref.read(appUserProvider).value?.uid;
+    if (uid == null || ideas.isEmpty) return;
+    final entry = ExploreHistoryEntry(
+      id: ExploreHistoryEntry.idForQuery(query),
+      query: query,
+      createdAt: DateTime.now(),
+      ideas: ideas,
+    );
+    // Lecture en cours : on l'attend pour ne pas écraser les autres entrées.
+    // Une lecture en échec laisse l'erreur à la section, qui la montre.
+    final previous =
+        state.value ??
+        await future.onError((_, _) => const <ExploreHistoryEntry>[]);
+    final next = [
+      entry,
+      ...previous.where((e) => e.id != entry.id),
+    ].take(kExploreHistoryMaxEntries).toList(growable: false);
+    final dropped = previous
+        .where((e) => e.id != entry.id && !next.any((n) => n.id == e.id))
+        .map((e) => e.id);
+    state = AsyncData(next);
+    final repo = ref.read(exploreHistoryRepositoryProvider);
+    await repo.record(uid, entry);
+    if (dropped.isNotEmpty) await repo.removeAll(uid, dropped);
+  }
+
+  /// Note le brouillon d'une idée enregistrée depuis ce lot.
+  Future<void> markSaved(String query, int ideaIndex, String draftId) async {
+    final uid = ref.read(appUserProvider).value?.uid;
+    if (uid == null) return;
+    final id = ExploreHistoryEntry.idForQuery(query);
+    final current = state.value;
+    if (current != null) {
+      state = AsyncData([
+        for (final e in current)
+          if (e.id == id)
+            ExploreHistoryEntry(
+              id: e.id,
+              query: e.query,
+              createdAt: e.createdAt,
+              ideas: e.ideas,
+              savedDraftIds: {...e.savedDraftIds, ideaIndex: draftId},
+            )
+          else
+            e,
+      ]);
+    }
+    await ref
+        .read(exploreHistoryRepositoryProvider)
+        .markSaved(uid, id, ideaIndex, draftId);
+  }
+
+  /// « Effacer l'historique » : supprime toutes les entrées du compte.
+  Future<void> clear() async {
+    final uid = ref.read(appUserProvider).value?.uid;
+    final current = state.value;
+    if (uid == null || current == null) return;
+    state = const AsyncData([]);
+    await ref
+        .read(exploreHistoryRepositoryProvider)
+        .removeAll(uid, current.map((e) => e.id));
+  }
+
+  Future<void> reload() async {
+    ref.invalidateSelf();
+    await future;
+  }
+}
+
+final exploreHistoryProvider =
+    AsyncNotifierProvider<ExploreHistoryNotifier, List<ExploreHistoryEntry>>(
+      ExploreHistoryNotifier.new,
     );
 
 // ── Corpus : les recettes des sources choisies ───────────────────────────────
@@ -372,14 +471,25 @@ class AiIdeasNotifier extends Notifier<AiIdeasState> {
     ),
   ];
 
+  /// Vrai quand le lot en cours entre dans l'historique. Faux en mode choix
+  /// du planning, qui ne mêle pas son usage à l'historique.
+  bool _remember = true;
+
   @override
   AiIdeasState build() => const AiIdeasIdle();
 
-  Future<void> imagine(String query, ExploreCorpus corpus) async {
+  /// [remember] : `false` en mode choix ; nul pour une relance, qui garde le
+  /// réglage de la demande précédente.
+  Future<void> imagine(
+    String query,
+    ExploreCorpus corpus, {
+    bool? remember,
+  }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
     // Trois rédactions déjà en cours : pas de second lot facturé.
     if (state is AiIdeasLoading) return;
+    if (remember != null) _remember = remember;
     state = AiIdeasLoading(trimmed);
     try {
       final context = [
@@ -393,6 +503,11 @@ class AiIdeasNotifier extends Notifier<AiIdeasState> {
       );
       if (state case AiIdeasLoading(query: final q) when q == trimmed) {
         state = AiIdeasSuccess(trimmed, ideas);
+        if (_remember) {
+          unawaited(
+            ref.read(exploreHistoryProvider.notifier).record(trimmed, ideas),
+          );
+        }
       }
     } catch (e, stackTrace) {
       reportUnexpectedError(
@@ -410,10 +525,33 @@ class AiIdeasNotifier extends Notifier<AiIdeasState> {
   /// Ferme la section.
   void close() => state = const AiIdeasIdle();
 
+  /// Rouvre un lot de l'historique : aucun appel d'IA, aucun coût. Une idée
+  /// déjà enregistrée garde son brouillon.
+  void restore(ExploreHistoryEntry entry) {
+    if (state is AiIdeasLoading) return;
+    _remember = true;
+    state = AiIdeasSuccess(
+      entry.query,
+      entry.ideas,
+      saved: {
+        for (final e in entry.savedDraftIds.entries)
+          if (e.key < entry.ideas.length) entry.ideas[e.key]: e.value,
+      },
+    );
+  }
+
   /// Note qu'une idée a été enregistrée : quitter l'écran ne la perd plus.
   void markSaved(GeneratedRecipeSuggestion idea, String draftId) {
     if (state case AiIdeasSuccess(:final query, :final ideas, :final saved)) {
       state = AiIdeasSuccess(query, ideas, saved: {...saved, idea: draftId});
+      final index = ideas.indexOf(idea);
+      if (_remember && index >= 0) {
+        unawaited(
+          ref
+              .read(exploreHistoryProvider.notifier)
+              .markSaved(query, index, draftId),
+        );
+      }
     }
   }
 

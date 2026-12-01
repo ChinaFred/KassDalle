@@ -24,6 +24,7 @@ import '../../recipes/domain/recipe_filter.dart';
 import '../../recipes/domain/url_import.dart';
 import '../../recipes/presentation/url_import/url_import_dialog.dart';
 import '../domain/explore_facets.dart';
+import '../domain/explore_history.dart' show kExploreHistoryTtl;
 import '../domain/search_models.dart';
 import '../domain/web_search.dart';
 import 'explore_filter_panel.dart';
@@ -208,9 +209,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Quitter sans enregistrer ?'),
-        content: const Text(
-          'Les recettes imaginées par l\'IA qui ne sont pas enregistrées '
-          'seront perdues.',
+        content: Text(
+          _picking
+              ? 'Les recettes imaginées par l\'IA qui ne sont pas enregistrées '
+                    'seront perdues.'
+              : 'Les recettes imaginées par l\'IA qui ne sont pas enregistrées '
+                    'restent disponibles ${kExploreHistoryTtl.inDays} jours dans « Recherches récentes ».',
         ),
         actions: [
           TextButton(
@@ -310,7 +314,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
       return;
     }
     FocusScope.of(context).unfocus();
-    unawaited(ref.read(aiIdeasProvider.notifier).imagine(_query, corpus));
+    unawaited(
+      ref
+          .read(aiIdeasProvider.notifier)
+          .imagine(_query, corpus, remember: !_picking),
+    );
     _scrollToTop();
   }
 
@@ -1769,6 +1777,7 @@ class _ResultList extends ConsumerWidget {
     final sectioned = outcome.sections.isNotEmpty;
 
     final head = <Widget>[
+      if (canEdit && onPick == null) const _RecentSearchesSection(),
       ..._rankingSection(context, ref, ranking),
       ..._ideasSection(context, ref, ideas),
       ..._webSection(context, ref, web),
@@ -2750,6 +2759,132 @@ class _ImportBanner extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// « Recherches récentes » : les lots d'idées de l'IA des trois derniers
+/// jours, repliés par défaut. Un appui rouvre le lot sans appel d'IA.
+class _RecentSearchesSection extends ConsumerStatefulWidget {
+  const _RecentSearchesSection();
+
+  @override
+  ConsumerState<_RecentSearchesSection> createState() =>
+      _RecentSearchesSectionState();
+}
+
+class _RecentSearchesSectionState
+    extends ConsumerState<_RecentSearchesSection> {
+  bool _expanded = false;
+
+  Future<void> _confirmClear() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Effacer l\'historique ?'),
+        content: const Text(
+          'Les recherches récentes sont supprimées. Les brouillons déjà '
+          'enregistrés restent dans « Mes créations Kass\'Dalle ✨ ».',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Effacer'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      unawaited(ref.read(exploreHistoryProvider.notifier).clear());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final history = ref.watch(exploreHistoryProvider);
+    final ideasBusy = ref.watch(aiIdeasProvider) is AiIdeasLoading;
+    final notifier = ref.read(exploreHistoryProvider.notifier);
+    return history.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: LinearProgressIndicator(minHeight: 2),
+      ),
+      error: (error, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            const Expanded(child: Text('Historique indisponible')),
+            TextButton(
+              onPressed: () => unawaited(notifier.reload()),
+              child: const Text('Réessayer'),
+            ),
+          ],
+        ),
+      ),
+      data: (entries) {
+        if (entries.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.history),
+              title: Text('Recherches récentes (${entries.length})'),
+              subtitle: Text('Conservé ${kExploreHistoryTtl.inDays} jours'),
+              trailing: Semantics(
+                label: _expanded ? 'Replier' : 'Déplier',
+                child: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+              ),
+              onTap: () => setState(() => _expanded = !_expanded),
+            ),
+            if (_expanded) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final entry in entries)
+                      ActionChip(
+                        avatar: Icon(
+                          entry.allSaved ? Icons.check : Icons.auto_awesome,
+                          size: AppIconSize.small,
+                        ),
+                        label: Text(
+                          entry.query,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        tooltip: entry.allSaved
+                            ? 'Rouvrir les idées (toutes enregistrées) : ${entry.query}'
+                            : 'Rouvrir les idées : ${entry.query}',
+                        // Une rédaction en cours garde la place : la puce
+                        // attend sa fin au lieu de ne rien faire.
+                        onPressed: ideasBusy
+                            ? null
+                            : () => ref
+                                  .read(aiIdeasProvider.notifier)
+                                  .restore(entry),
+                      ),
+                  ],
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _confirmClear,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Effacer l\'historique'),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }

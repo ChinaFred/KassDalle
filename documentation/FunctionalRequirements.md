@@ -756,7 +756,20 @@ lui interdisant les titres déjà rendus ; si le doublon persiste, elle est aban
   s'enregistre pas une seconde fois.
 - Quitter l'Explorer, ou l'écran d'une proposition, avec des propositions non enregistrées
   demande confirmation : « Quitter sans enregistrer ? », « Rester » ou « Quitter ». La
-  question est posée au retour comme à un changement d'écran par la navigation.
+  question est posée au retour comme à un changement d'écran par la navigation. Les
+  propositions restent disponibles 3 jours dans « Recherches récentes » (ci-dessous).
+- **Recherches récentes** (Editor, Admin). Chaque lot de trois propositions rendu par l'IA
+  entre dans un historique personnel : la requête, les trois recettes, la date, et le
+  brouillon de chaque proposition une fois enregistrée. Une entrée se garde 3 jours ; dix
+  entrées au plus, la plus ancienne part la première. Une requête relancée avec le même texte
+  remplace son entrée. La section « Recherches récentes (N) » se place sous le champ, repliée
+  par défaut, et porte « Conservé 3 jours ». Un appui sur une puce rouvre les trois
+  propositions dans « Idées de l'IA », sans appel d'IA et sans coût ; une proposition déjà
+  enregistrée ouvre son brouillon. Une coche marque une puce dont toutes les propositions sont
+  enregistrées. « Effacer l'historique » supprime toutes les entrées du compte, après
+  confirmation ; les brouillons restent. Lecture en échec : « Historique indisponible » et
+  « Réessayer ». Sans entrée, la section est masquée. Le mode choix du planning n'écrit ni
+  n'affiche d'historique. Le classement « Choisies par l'IA » et « Sur le web » n'y entrent pas.
 
 **Composer un repas avec l'IA** (Editor, Admin). L'action (une ligne d'« Aller plus
 loin » sur téléphone, l'entrée « Composer un repas » du menu « Créer avec l'IA » sur grand
