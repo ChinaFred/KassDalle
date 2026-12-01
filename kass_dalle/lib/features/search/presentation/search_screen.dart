@@ -24,6 +24,7 @@ import '../../recipes/domain/recipe_filter.dart';
 import '../../recipes/domain/url_import.dart';
 import '../../recipes/presentation/url_import/url_import_dialog.dart';
 import '../domain/explore_facets.dart';
+import '../domain/explore_history.dart' show kExploreHistoryTtl;
 import '../domain/search_models.dart';
 import '../domain/web_search.dart';
 import 'explore_filter_panel.dart';
@@ -213,7 +214,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen>
               ? 'Les recettes imaginées par l\'IA qui ne sont pas enregistrées '
                     'seront perdues.'
               : 'Les recettes imaginées par l\'IA qui ne sont pas enregistrées '
-                    'restent disponibles 3 jours dans « Recherches récentes ».',
+                    'restent disponibles ${kExploreHistoryTtl.inDays} jours dans « Recherches récentes ».',
         ),
         actions: [
           TextButton(
@@ -2805,6 +2806,7 @@ class _RecentSearchesSectionState
   @override
   Widget build(BuildContext context) {
     final history = ref.watch(exploreHistoryProvider);
+    final ideasBusy = ref.watch(aiIdeasProvider) is AiIdeasLoading;
     final notifier = ref.read(exploreHistoryProvider.notifier);
     return history.when(
       loading: () => const Padding(
@@ -2832,8 +2834,11 @@ class _RecentSearchesSectionState
               dense: true,
               leading: const Icon(Icons.history),
               title: Text('Recherches récentes (${entries.length})'),
-              subtitle: const Text('Conservé 3 jours'),
-              trailing: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+              subtitle: Text('Conservé ${kExploreHistoryTtl.inDays} jours'),
+              trailing: Semantics(
+                label: _expanded ? 'Replier' : 'Déplier',
+                child: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+              ),
               onTap: () => setState(() => _expanded = !_expanded),
             ),
             if (_expanded) ...[
@@ -2849,10 +2854,21 @@ class _RecentSearchesSectionState
                           entry.allSaved ? Icons.check : Icons.auto_awesome,
                           size: AppIconSize.small,
                         ),
-                        label: Text(entry.query),
-                        tooltip: 'Rouvrir les idées',
-                        onPressed: () =>
-                            ref.read(aiIdeasProvider.notifier).restore(entry),
+                        label: Text(
+                          entry.query,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        tooltip: entry.allSaved
+                            ? 'Rouvrir les idées (toutes enregistrées) : ${entry.query}'
+                            : 'Rouvrir les idées : ${entry.query}',
+                        // Une rédaction en cours garde la place : la puce
+                        // attend sa fin au lieu de ne rien faire.
+                        onPressed: ideasBusy
+                            ? null
+                            : () => ref
+                                  .read(aiIdeasProvider.notifier)
+                                  .restore(entry),
                       ),
                   ],
                 ),
