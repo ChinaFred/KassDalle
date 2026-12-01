@@ -122,6 +122,15 @@ void main() {
       },
     );
 
+    test('pour un autre nombre de parts que celui du livre', () async {
+      final bytes = await buildRecipePdfBytes(
+        recette(),
+        displayedPortions: 16,
+        scaleFactor: 2.0,
+      );
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    });
+
     test(
       'sans note ni annotation — le cas de la recette toute neuve',
       () async {
