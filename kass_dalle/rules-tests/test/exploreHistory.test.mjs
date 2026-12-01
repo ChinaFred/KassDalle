@@ -81,4 +81,27 @@ describe("explore_history — historique personnel des idées de l'IA", () => {
     await assertFails(db("editor").doc(path).set(entry({ extra: true })));
     await assertFails(db("editor").doc(path).set(entry({ created_at: "hier" })));
   });
+
+  it("un update qui sort de la forme est refusé", async () => {
+    await assertFails(db("editor").doc(own).update({ query: "" }));
+    await assertFails(
+      db("editor").doc(own).update({ saved: { 0: "a", 1: "b", 2: "c", 3: "d" } }),
+    );
+  });
+
+  it("un lecteur ne modifie pas, mais peut supprimer ses restes", async () => {
+    await assertFails(db("reader").doc(readerOwn).update({ "saved.0": "d" }));
+    await assertSucceeds(db("reader").doc(readerOwn).delete());
+  });
+
+  it("personne ne supprime l'entrée d'un autre", async () => {
+    await assertFails(db("admin").doc(own).delete());
+    await assertFails(db("otherReader").doc(own).delete());
+  });
+
+  it("un visiteur non connecté n'a aucun accès", async () => {
+    const anon = env.unauthenticatedContext().firestore();
+    await assertFails(anon.doc(own).get());
+    await assertFails(anon.doc(own).set(entry()));
+  });
 });

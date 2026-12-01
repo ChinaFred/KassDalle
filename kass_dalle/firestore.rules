@@ -460,7 +460,9 @@ service cloud.firestore {
             && data.created_at is timestamp;
         }
 
-        allow read, delete: if isOwner(uid) && isEditor();
+        allow read: if isOwner(uid) && isEditor();
+        // Un ancien éditeur efface ses données personnelles restantes.
+        allow delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && isEditor()
           && isExploreHistoryEntry(request.resource.data);
       }
