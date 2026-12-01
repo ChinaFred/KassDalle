@@ -235,6 +235,7 @@ Future<({Uint8List bytes, String filename})> exportRecipeToPdf(
     nutrition: nutrition,
     userRating: userRating,
     displayedPortions: effectiveSelectedPortions,
+    scaleFactor: factor,
     ingredientsOverride: scaleRecipeIngredients(recipe.ingredients, factor),
   );
   // Sanitize le nom de fichier
@@ -271,6 +272,7 @@ Future<Uint8List> buildRecipePdfBytes(
   PdfNutritionBlock? nutrition,
   int? userRating,
   int? displayedPortions,
+  double scaleFactor = 1.0,
   List<RecipeIngredient>? ingredientsOverride,
 }) async {
   final cooklang = recipe.draftCooklang?.isNotEmpty == true
@@ -363,6 +365,7 @@ Future<Uint8List> buildRecipePdfBytes(
             regular,
             oblique,
             imageCache: imageCache,
+            scaleFactor: scaleFactor,
           ),
         ],
         pw.SizedBox(height: 20),
@@ -579,8 +582,9 @@ pw.Widget _metaRow(
 
   final portionsStr = meta['portions'] ?? meta['servings'];
   final portionsInt = displayedPortions ?? recipe.portions;
-  if (portionsStr != null || portionsInt != null) {
-    items.add(_MetaItem('Portions', '${portionsStr ?? portionsInt}'));
+  final portionsShown = displayedPortions ?? portionsStr ?? portionsInt;
+  if (portionsShown != null) {
+    items.add(_MetaItem('Portions', '$portionsShown'));
   }
 
   final prepTime = meta['prep_time'] != null
@@ -825,6 +829,7 @@ pw.Widget _preparationSection(
   pw.Font regular,
   pw.Font oblique, {
   Map<String, pw.MemoryImage> imageCache = const {},
+  double scaleFactor = 1.0,
 }) {
   final children = <pw.Widget>[
     _sectionTitle('PRÉPARATION', bold),
@@ -888,6 +893,7 @@ pw.Widget _preparationSection(
                     italic: oblique,
                     fontSize: 9,
                     color: _kMuted,
+                    scaleFactor: scaleFactor,
                   ),
                 ),
               ],
@@ -934,6 +940,7 @@ pw.Widget _preparationSection(
                     regular: regular,
                     bold: bold,
                     fontSize: 10,
+                    scaleFactor: scaleFactor,
                   ),
                 ),
                 if (sideImage != null && isRight) ...[
@@ -1645,6 +1652,7 @@ pw.Widget cooklangRichText(
   required double fontSize,
   PdfColor? color,
   pw.Font? italic,
+  double scaleFactor = 1.0,
 }) {
   final spans = <pw.InlineSpan>[];
   final baseStyle = pw.TextStyle(
@@ -1691,7 +1699,10 @@ pw.Widget cooklangRichText(
       final parts = content.split('%');
       addBadge(
         formatIngredientDisplay(
-          qty: parts.isNotEmpty ? parts[0].trim() : '',
+          qty: scaleQuantityText(
+            parts.isNotEmpty ? parts[0].trim() : '',
+            scaleFactor,
+          ),
           unit: parts.length > 1 ? parts[1].trim() : '',
           name: name,
         ),
